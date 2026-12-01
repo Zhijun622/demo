@@ -1,6 +1,7 @@
 import { cameraToDisplayFrame, maxFrameGapMs, type DisplayFrame } from '../../games/displayFrame'
 import { calibrateReachBaseline, calculateReachRatio, createRabbitState, updateRabbitFruitState, type RabbitOptions } from '../../games/rabbitFruit/rabbitFruitRules'
-import { calibrateTorsoBaseline, calculateTorsoCenterShift, createPenguinDeliveryState, torsoCenter, updatePenguinDeliveryState, type PenguinOptions, type TorsoBaseline } from '../../games/penguinDelivery/penguinDeliveryRules'
+import { calibrateTorsoBaseline, calculateTorsoCenterShift, createPenguinDeliveryState, penguinDestination, penguinGuidanceDirection, suspendPenguinInput, updatePenguinDeliveryState, type PenguinOptions, type TorsoBaseline } from '../../games/penguinDelivery/penguinDeliveryRules'
+import { penguinTuning, type PenguinMotionOptions } from '../../games/penguinDelivery/penguinMotion'
 import { isPoseUsable, requiredPoseIndices } from '../../services/pose/poseQuality'
 import { mirrorPoint } from '../../utils/coordinate'
 import type { ArmSide, Point2D, PoseLandmark } from '../../types/pose'
@@ -14,12 +15,15 @@ export interface Settings {
   extent: number
   distance: number
   sensitivity: number
+  penguinMotion: PenguinMotionOptions
+  penguinDwell: number
   radius: number
   dwell: number
   exampleSeconds: number
 }
 export const initialSettings: Settings = { side: 'left', direction: 'right', rounds: 3, extent: 0.55,
-  distance: 0.24, sensitivity: 1.5, radius: 0.08, dwell: 350, exampleSeconds: 3.6 }
+  distance: penguinTuning.mediumDistance, sensitivity: penguinTuning.gain, penguinMotion: penguinTuning.motion,
+  penguinDwell: penguinTuning.dwellMs, radius: 0.08, dwell: 350, exampleSeconds: 3.6 }
 export class GuidedTraining {
   readonly rabbitOptions: RabbitOptions
   readonly penguinOptions: PenguinOptions
@@ -35,7 +39,6 @@ export class GuidedTraining {
   playTime = 0
   pauses = 0
   interruptions = 0
-  debug = ''
   private exampleKind: 'full' | 'return' = 'full'
   private frames: DisplayFrame[] = []
   private last: number | null = null
@@ -55,8 +58,8 @@ export class GuidedTraining {
       wristRange: { left: side === 'left' ? -extent : 0, right: side === 'left' ? 0 : extent, top: -extent, bottom: extent },
       radius, dwellMs: dwell, cooldownMs: 850 }
     this.penguinOptions = { directions: direction === 'both' ? ['right', 'left'] : [direction],
-      allowedRange: { min: 0.06, max: 0.94 }, sensitivity, deadZone: 0.025, targetDistance: distance,
-      targetRadius: 0.055, centerRadius: 0.045, dwellMs: dwell, returnDwellMs: dwell }
+      allowedRange: { min: 0.08, max: 0.92 }, sensitivity, motion: settings.penguinMotion, targetDistance: distance,
+      targetRadius: penguinTuning.targetRadius, centerRadius: penguinTuning.homeRadius, dwellMs: settings.penguinDwell, returnDwellMs: dwell }
     this.rabbit = createRabbitState(this.rabbitOptions)
     this.penguin = createPenguinDeliveryState(this.penguinOptions)
   }
@@ -66,6 +69,13 @@ export class GuidedTraining {
   get recordedHits() { return this.hits + Number(this.pendingFruit || this.pendingDelivery === 'TARGET_REACHED') }
   get rounds() { return this.isRabbit ? this.rabbit.hits : this.penguin.rounds }
   get returning() { return ['TARGET_REACHED', 'RETURN_TO_CENTER'].includes(this.penguin.phase) }
+  get debug() {
+    if (!import.meta.env.DEV || this.isRabbit || !this.baseline) return ''
+    const { rawShift, deadZoneShift, targetPosition, filteredPosition, velocity } = this.penguin.motion
+    return [rawShift, deadZoneShift, this.penguinOptions.sensitivity, targetPosition, filteredPosition,
+      this.penguin.position, velocity, this.penguinOptions.motion.maxSpeed, Math.abs(this.goalX - this.penguin.position)]
+      .map(value => value.toFixed(3)).join(' / ') + (this.penguin.motion.slowing ? ' · 减速' : ' · 常速')
+  }
   get exampleProgress() {
     const duration = this.settings.exampleSeconds * (this.exampleKind === 'return' ? 500 : 1000)
     return Math.min(1, this.exampleTime / duration)
@@ -73,7 +83,18 @@ export class GuidedTraining {
   get exampleReturning() { return this.exampleKind === 'return' || this.exampleProgress > 0.5 }
   get returnExampleOnly() { return this.phase === 'example' && this.exampleKind === 'return' }
   get goalX() { return 0.5 + (this.penguin.direction === 'left' ? -1 : 1) * this.settings.distance }
-  get feedback() { return gameCues[this.cue] }
+  get penguinGuidance() {
+    const destination = penguinDestination(this.penguin.phase, this.penguin.direction, this.penguinOptions)
+    return { ...destination, direction: penguinGuidanceDirection(this.penguin.position, destination) }
+  }
+  get feedback() {
+    const cue = this.cue
+    if (cue !== 'approach-star' && (cue !== 'return-home' || this.isRabbit)) return gameCues[cue]
+    const { direction, star } = this.penguinGuidance
+    if (direction === 'hold') return star ? '在星星附近轻轻停一下。' : '到小窝了，轻轻停一下。'
+    const side = direction === 'left' ? '左' : '右'
+    return star ? `轻轻向${side}调整，靠近星星。` : `慢慢向${side}，回到小窝。`
+  }
   get cue(): GameCue {
     if (this.paused) return 'rest'
     if (this.lost) return this.isRabbit ? 'show-hand' : 'show-torso'
@@ -90,12 +111,12 @@ export class GuidedTraining {
     }
     if (this.penguin.phase === 'ROUND_COMPLETE') return 'star-reward'
     if (this.returning || this.penguin.phase === 'CENTER_READY') return 'return-home'
-    return this.penguin.direction === 'left' ? 'move-left' : 'move-right'
+    return 'approach-star'
   }
   private breakHold() {
     this.frames = []
     this.rabbit.holdStart = null
-    this.penguin.holdStartedAt = null
+    if (!this.isRabbit) this.penguin = suspendPenguinInput(this.penguin)
     this.last = null
   }
   pause() {
@@ -183,13 +204,12 @@ export class GuidedTraining {
           rounds: previousRounds + Number(this.pendingDelivery === 'ROUND_COMPLETE') }
         this.pendingDelivery = null
       } else if (this.pendingDelivery || (advances && !ready)) {
-        this.penguin = { ...this.penguin, position: next.position, status: next.status, lastTimestamp: next.lastTimestamp }
+        this.penguin = { ...this.penguin, position: next.position, motion: next.motion,
+          status: next.status, lastTimestamp: next.lastTimestamp }
       } else this.penguin = next
       if (this.penguin.targetsReached > previousHits) this.beginExample('return')
       if (this.penguin.rounds > previousRounds) this.nextRoundAt = this.playTime + 650
       const shift = calculateTorsoCenterShift(p[11], p[12], p[23], p[24], this.baseline)!
-      const { shoulderX, hipX, centerX } = torsoCenter(p[11], p[12], p[23], p[24])
-      this.debug = [shoulderX, hipX, centerX, this.baseline!.centerX, shift, this.penguin.position].map(n => n.toFixed(3)).join(' / ')
       metric = Math.abs(shift)
     }
     if (metric !== null) { this.sum += metric; this.count++; this.max = Math.max(this.max, metric) }
@@ -216,7 +236,7 @@ export class GuidedTraining {
     const neutral = this.phase === 'calibration'
     const x = neutral ? 0.5 : pointer.x
     const offset = x - 0.5
-    const shift = this.isRabbit || neutral ? 0 : 0.2 * (offset / this.settings.sensitivity + Math.sign(offset) * this.penguinOptions.deadZone)
+    const shift = this.isRabbit || neutral ? 0 : 0.2 * (offset / penguinTuning.gain + Math.sign(offset) * penguinTuning.motion.deadZone)
     const points = Array.from({ length: 33 }, () => ({ x: 0.5, y: 0.5, visibility: 1 }))
     for (const index of [11, 12, 23, 24]) {
       points[index].x = (index % 2 ? 0.4 : 0.6) + shift

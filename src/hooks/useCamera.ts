@@ -13,7 +13,9 @@ export function useCamera() {
     }
   }, [])
   const start = useCallback(async (video: HTMLVideoElement, isCurrent: () => boolean) => {
-    if (!navigator.mediaDevices?.getUserMedia) throw new Error('摄像头不可用，请通过 localhost 或 HTTPS 打开并检查设备。')
+    if (!navigator.mediaDevices?.getUserMedia) {
+      throw new DOMException('', window.isSecureContext ? 'NotFoundError' : 'SecurityError')
+    }
     const next = await navigator.mediaDevices.getUserMedia({ audio: false, video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' } })
     if (!isCurrent()) {
       next.getTracks().forEach(track => track.stop())

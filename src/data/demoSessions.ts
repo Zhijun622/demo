@@ -1,6 +1,7 @@
 import { demoCycle } from './demoCycle'
+import type { TrainingSession } from '../types/training'
 
-export const demoSessions = [8, 5, 10, 7, 12, 8].map((completedTargets, index) => {
+export const demoSessions = [8, 5, 10, 7, 12, 8].map<TrainingSession>((completedTargets, index) => {
   const reach = index % 2 === 0
   const day = '2026-05-' + String(5 + index).padStart(2, '0')
   const totalTargets = reach ? 15 : 12

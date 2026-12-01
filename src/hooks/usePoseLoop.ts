@@ -3,11 +3,22 @@ import type { PoseLandmarker } from '@mediapipe/tasks-vision'
 import { drawPose } from '../components/camera/PoseCanvas'
 import { processPose } from '../services/pose/poseProcessor'
 import type { PoseLandmark } from '../types/pose'
+import { startRawPoseCapture, type RawPoseFrame } from '../services/pose/rawPoseCapture'
 
 export function usePoseLoop() {
   const frame = useRef(0)
-  const stop = useCallback(() => cancelAnimationFrame(frame.current), [])
-  const start = useCallback((model: PoseLandmarker, video: HTMLVideoElement, canvas: HTMLCanvasElement, required: number[], report: (message: string) => void, fail: (error: unknown) => void, onPose?: (landmarks: PoseLandmark[], timestamp: number) => void, onVideoFrame?: () => void) => {
+  const stopRaw = useRef<(() => void) | null>(null)
+  const stop = useCallback(() => {
+    if (stopRaw.current) {
+      stopRaw.current()
+      stopRaw.current = null
+    } else cancelAnimationFrame(frame.current)
+  }, [])
+  const start = useCallback((model: PoseLandmarker, video: HTMLVideoElement, canvas: HTMLCanvasElement, required: number[], report: (message: string) => void, fail: (error: unknown) => void, onPose?: (landmarks: PoseLandmark[], timestamp: number) => void, onVideoFrame?: () => void, onRawFrame?: (frame: RawPoseFrame) => void) => {
+    if (onRawFrame) {
+      stopRaw.current = startRawPoseCapture(model, video, onRawFrame, fail)
+      return
+    }
     let lastTime = -1
     let lastFrame = -Infinity
     let previousStatus = ''

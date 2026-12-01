@@ -6,6 +6,7 @@ export interface TrainingSession {
   id: string
   profileId: string
   cycleId: string
+  motorCycleId?: string
   gameId: GameId | LegacyGameId
   startTime: string
   endTime: string

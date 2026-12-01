@@ -13,6 +13,7 @@ export const gameCues = {
   'reach-fruit': '跟着箭头，用小手碰红苹果。',
   'star-reward': '星星到家啦！',
   'return-home': '慢慢回到中间发光的小窝。',
+  'approach-star': '慢慢靠近星星。',
   'move-left': '跟着箭头，轻轻向左移动。',
   'move-right': '跟着箭头，轻轻向右移动。',
 } as const

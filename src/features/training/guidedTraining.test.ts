@@ -37,13 +37,13 @@ describe('guided game sessions',()=>{
     expect(game.phase).toBe('example')
     advance(1700)
     expect(game.phase).toBe('play')
-    advance(800, { x: game.goalX, y: 0.5 })
+    advance(9400, { x: game.goalX, y: 0.5 })
     expect(game.returnExampleOnly).toBe(true)
     expect(game).toMatchObject({ hits: 1, rounds: 0 })
     const elapsed = game.elapsed
     advance(1400)
     expect(game).toMatchObject({ phase: 'example', elapsed, hits: 1, rounds: 0 })
-    advance(3000)
+    advance(17000)
     expect(game.rounds).toBe(1)
   })
 
@@ -83,13 +83,13 @@ describe('guided game sessions',()=>{
     const advance=driver(g)
     advance(6000)
     for(let round=1;round<=2;round++){
-      advance(800,{x:g.goalX,y:.5})
+      advance(9600,{x:g.goalX,y:.5})
       expect(g.hits).toBe(round)
       expect(g.rounds).toBe(round-1)
       g.repeat()
       advance(3800,{x:g.goalX,y:.5})
       expect(g.rounds).toBe(round-1)
-      advance(1400)
+      advance(14000)
       expect(g.rounds).toBe(round)
       expect(g.penguin.direction).toBe(direction)
     }

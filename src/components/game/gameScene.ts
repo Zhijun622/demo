@@ -1,6 +1,8 @@
 import type { GuidedTraining } from '../../features/training/guidedTraining'
 import { clamp } from '../../utils/math'
 import type { Point2D } from '../../types/pose'
+import { penguinTuning } from '../../games/penguinDelivery/penguinMotion'
+import { penguinExampleFrame } from '../guidance/actionGuide'
 
 type Brush = CanvasRenderingContext2D
 const point = (x: number, y: number) => ({ x, y })
@@ -32,6 +34,28 @@ function apple(c: Brush,p: Point2D,size: number) {
   oval(c,point(p.x+size/1700,p.y-size/650),size*.36,size*.14,'#416f37')
   oval(c,point(p.x-size/1900,p.y-size/2200),size*.12,size*.15,'#ffb1a3')
 }
+
+function drawPenguinHome(c: Brush, x: number, y: number) {
+  c.save()
+  c.translate(x * 640, y * 480)
+  c.beginPath()
+  c.ellipse(0, 0, 59.4, 68, 0, Math.PI, 2 * Math.PI)
+  c.closePath()
+  c.fillStyle = '#e2f7ff'
+  c.fill()
+  c.strokeStyle = '#4c94ae'
+  c.lineWidth = 3
+  c.stroke()
+  c.beginPath()
+  c.ellipse(0, 0, 27, 46, 0, Math.PI, 2 * Math.PI)
+  c.fillStyle = '#28536a'
+  c.fill()
+  c.restore()
+}
+
+function penguinZone(c: Brush, x: number, radius: number, active: boolean) {
+  oval(c, point(x, .81), radius * 640, 9, active ? '#f4ce68' : '#bbdbe7')
+}
 export function drawGame(c: Brush, game: GuidedTraining, simulated: boolean) {
   const rabbit=game.isRabbit, time=game.playTime+game.exampleTime
   const gradient=c.createLinearGradient(0,0,0,480)
@@ -40,8 +64,11 @@ export function drawGame(c: Brush, game: GuidedTraining, simulated: boolean) {
   oval(c,point(.18,1.04),430,118,rabbit?'#d1e4ad':'#cee5ef')
   oval(c,point(.9,1.04),370,142,rabbit?'#b4d39c':'#aacfdc')
   if (game.phase==='calibration') {
-    if (!rabbit) { halo(c,point(.5,.73),54,time); oval(c,point(.5,.75),44,12,'#aa8156') }
-    icon(c,rabbit?'🐇':'🐧',point(.5,.56),96)
+    if (!rabbit) {
+      drawPenguinHome(c, .5, .79)
+      penguinZone(c, .5, game.penguinOptions.centerRadius, true)
+    }
+    icon(c, rabbit ? '🐇' : '🐧', point(.5, rabbit ? .56 : .69), rabbit ? 96 : 120)
     if (rabbit) icon(c,'🪑',point(.5,.78),52)
   } else if (rabbit) {
     const example=game.phase==='example'
@@ -64,20 +91,31 @@ export function drawGame(c: Brush, game: GuidedTraining, simulated: boolean) {
     } else { apple(c,blend(target,basket,drop),30); icon(c,'✨',basket,48) }
     icon(c,'🖐️',cursor,46)
   } else {
-    const nest=point(.5,.65), star=point(game.goalX,.65)
+    const nest=point(.5,.71), star=point(game.goalX,.51)
     const example=game.phase==='example'
-    const t=game.exampleProgress
-    const returning=example ? game.exampleReturning : game.returning
-    const actor=example ? blend(nest,star,game.returnExampleOnly ? 1-t : returning ? 2-2*t : 2*t)
-      : point(game.penguin.position,.65)
-    const destination=returning || (!example && ['CENTER_READY','ROUND_COMPLETE'].includes(game.penguin.phase))?nest:star
-    halo(c,destination,42,time)
-    oval(c,point(.5,.74),44,12,'#aa8156')
-    guide(c,actor,destination)
-    if (example ? !returning : game.penguin.phase==='MOVE_TO_TARGET') icon(c,'⭐',star,52)
-    icon(c,'🐧',actor,74)
-    if (returning) icon(c,'⭐',point(actor.x+.025,.61),34)
-    if (game.penguin.phase==='ROUND_COMPLETE') icon(c,'✨',nest,60)
+    const frame=penguinExampleFrame(game.exampleProgress,game.returnExampleOnly)
+    const returning=example ? frame.returning : game.returning
+    const actorX=example ? blend(nest,star,frame.amount).x
+      : game.penguin.position
+    const actor=point(actorX,.71)
+    const guidance = game.penguinGuidance
+    const targetingStar = example ? !returning : guidance.star
+    const destination = targetingStar ? star : nest
+    const radius = targetingStar ? game.penguinOptions.targetRadius : game.penguinOptions.centerRadius
+    const near = Math.abs(destination.x-actorX) <= radius * penguinTuning.approachScale
+    drawPenguinHome(c, .5, .79)
+    penguinZone(c, .5, game.penguinOptions.centerRadius, !targetingStar && near)
+    if (targetingStar && !(example && frame.collected)) {
+      penguinZone(c, star.x, radius, near)
+      if (near) halo(c,star,radius*640,time)
+      icon(c,'⭐',star,70.2)
+    }
+    if ((example ? !frame.home && frame.amount < 1 : guidance.direction !== 'hold') && !game.paused && !game.lost)
+      guide(c,actor,destination)
+    icon(c,'🐧',actor,92.5)
+    if (example ? frame.collected && !frame.home : returning) icon(c,'⭐',point(actor.x+.015,.57),34)
+    if (example && (frame.home || (frame.collected && !frame.returning)) || game.penguin.phase==='ROUND_COMPLETE')
+      icon(c,'✨',frame.home || !example ? nest : star,60)
   }
   c.textAlign='left'; c.textBaseline='top'; c.font='bold 19px sans-serif'; c.fillStyle='#23483c'
   c.fillText(simulated?'模拟输入 · 演示数据':'摄像头输入',18,16)

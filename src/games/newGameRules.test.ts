@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { cameraToDisplayFrame } from './displayFrame'
 import { calibrateReachBaseline, createNextFruitTarget, createRabbitState, mapWristToReachArea, updateRabbitFruitState, type RabbitOptions } from './rabbitFruit/rabbitFruitRules'
-import { calibrateTorsoBaseline, calculateTorsoCenterShift, createPenguinDeliveryState, updatePenguinDeliveryState, type PenguinOptions } from './penguinDelivery/penguinDeliveryRules'
+import { calibrateTorsoBaseline, calculateTorsoCenterShift, createPenguinDeliveryState, penguinDestination, penguinGuidanceDirection, updatePenguinDeliveryState, type PenguinOptions } from './penguinDelivery/penguinDeliveryRules'
+import { penguinTuning } from './penguinDelivery/penguinMotion'
 
 // Raw camera x decreases when a participant moves right in the mirrored preview.
 function frame(time: number, displayShift = 0) {
@@ -19,8 +20,9 @@ const neutral = () => Array.from({ length: 21 }, (_, i) => frame(i * 100))
 const baseline = calibrateTorsoBaseline(neutral())!
 const rabbit: RabbitOptions = { area: { left: 0.25, right: 0.75, top: 0.25, bottom: 0.75 },
   wristRange: { left: -0.5, right: 0.5, top: -0.5, bottom: 0.5 }, radius: 0.05, cooldownMs: 400, dwellMs: 200 }
-const penguin: PenguinOptions = { directions: ['right'], allowedRange: { min: 0, max: 1 }, sensitivity: 1,
-  deadZone: 0.02, targetDistance: 0.25, targetRadius: 0.04, centerRadius: 0.03, dwellMs: 200, returnDwellMs: 200 }
+const penguin: PenguinOptions = { directions: ['right'], allowedRange: { min: 0, max: 1 }, sensitivity: penguinTuning.gain,
+  motion: penguinTuning.motion, targetDistance: penguinTuning.mediumDistance, targetRadius: penguinTuning.targetRadius,
+  centerRadius: 0.03, dwellMs: penguinTuning.dwellMs, returnDwellMs: 350 }
 
 describe('rabbit fruit', () => {
   it('rejects degenerate or reversed mapping ranges at the public mapping interface', () => {
@@ -81,6 +83,15 @@ describe('rabbit fruit', () => {
 })
 
 describe('penguin delivery', () => {
+  it.each(['left', 'right'] as const)('directs %s-only overshoots back toward the star and uses a hold zone', direction => {
+    const star = penguinDestination('MOVE_TO_TARGET', direction, penguin)
+    const side = direction === 'left' ? -1 : 1
+    expect(penguinGuidanceDirection(0.5, star)).toBe(direction)
+    expect(penguinGuidanceDirection(star.x + side * star.radius / 2, star)).toBe('hold')
+    expect(penguinGuidanceDirection(star.x + side * star.radius * 1.2, star)).toBe(direction === 'left' ? 'right' : 'left')
+    expect(penguinGuidanceDirection(star.x, penguinDestination('RETURN_TO_CENTER', direction, penguin)))
+      .toBe(direction === 'left' ? 'right' : 'left')
+  })
   it('rejects a required landmark with an out-of-domain visibility during calibration and tracking', () => {
     const frames = neutral()
     frames[10].displayLandmarks[24].visibility = 1.2
@@ -106,14 +117,17 @@ describe('penguin delivery', () => {
     const p = f.displayLandmarks
     expect((p[11].x + p[12].x - p[23].x - p[24].x) / 2).toBeCloseTo(0)
     expect(calculateTorsoCenterShift(p[11], p[12], p[23], p[24], baseline)).toBeCloseTo(dx / 0.2)
-    const next = updatePenguinDeliveryState(createPenguinDeliveryState(penguin), f, baseline, penguin)
-    expect(next.position).toBeCloseTo(0.5 + Math.sign(dx) * Math.max(0, Math.abs(dx / 0.2) - 0.02))
+    const first = updatePenguinDeliveryState(createPenguinDeliveryState(penguin), f, baseline, penguin)
+    expect(first.position).toBe(0.5)
+    const next = updatePenguinDeliveryState(first, frame(50, dx), baseline, penguin)
+    expect(Math.sign(next.position - 0.5)).toBe(Math.sign(dx))
+    expect(Math.abs(next.position - 0.5)).toBeLessThan(0.005)
   })
   it.each(['left', 'right'] as const)('requires collection and return for two %s-only rounds', direction => {
     const options = { ...penguin, directions: [direction] }
     let state = createPenguinDeliveryState(options)
     let t = 0
-    const target = direction === 'left' ? -0.054 : 0.054
+    const target = (direction === 'left' ? -1 : 1) * 0.2 * (options.targetDistance / options.sensitivity + options.motion.deadZone)
     function step(dx: number) {
       state = updatePenguinDeliveryState(state, frame(t, dx), baseline, options)
       t += 100
@@ -123,11 +137,11 @@ describe('penguin delivery', () => {
       expect(state.phase).toBe('MOVE_TO_TARGET')
       for (let i = 0; i < 4; i++) step(-target)
       expect(state.targetsReached).toBe(round - 1)
-      step(target); step(target); step(target)
+      for (let i = 0; i < 220 && state.phase !== 'TARGET_REACHED'; i++) step(target)
       expect(state).toMatchObject({ phase: 'TARGET_REACHED', targetsReached: round, rounds: round - 1 })
       step(target)
       expect(state.phase).toBe('RETURN_TO_CENTER')
-      step(0); step(0); step(0)
+      for (let i = 0; i < 220 && state.phase !== 'ROUND_COMPLETE'; i++) step(0)
       expect(state).toMatchObject({ phase: 'ROUND_COMPLETE', rounds: round })
       step(0)
       expect(state).toMatchObject({ phase: 'CENTER_READY', direction })
@@ -152,7 +166,42 @@ describe('penguin delivery', () => {
       const lost = updatePenguinDeliveryState(state, f, b, penguin, reason === 'paused')
       expect(lost).toMatchObject({ position: state.position, targetsReached: 0, holdStartedAt: null,
         status: reason === 'paused' ? 'PAUSED' : 'POSE_UNAVAILABLE' })
-      expect(updatePenguinDeliveryState(lost, frame(300, 0.054), baseline, penguin).holdStartedAt).toBe(300)
+      const recovered = updatePenguinDeliveryState(lost, frame(300, 0.054), baseline, penguin)
+      expect(recovered).toMatchObject({ position: lost.position, holdStartedAt: null, targetsReached: 0 })
     }
+  })
+
+  it('requires continuous stable input as well as displayed position inside the hit region', () => {
+    let state = createPenguinDeliveryState(penguin)
+    const target = 0.2 * (penguin.targetDistance / penguin.sensitivity + penguin.motion.deadZone)
+    state = updatePenguinDeliveryState(state, frame(0), baseline, penguin)
+    let now = 50
+    const step = (dx: number) => {
+      state = updatePenguinDeliveryState(state, frame(now, dx), baseline, penguin)
+      now += 50
+    }
+    for (let i = 0; i < 400 && state.holdStartedAt === null; i++) step(target)
+    const entered = state.holdStartedAt
+    expect(entered).not.toBeNull()
+    for (let i = 0; i < 8; i++) step(target)
+    expect(state.targetsReached).toBe(0)
+    step(0)
+    expect(state.position).toBeGreaterThan(0.5 + penguin.targetDistance - penguin.targetRadius)
+    expect(state.holdStartedAt).toBeNull()
+    expect(state.targetsReached).toBe(0)
+    for (let i = 0; i < 400 && !state.targetsReached; i++) step(target)
+    expect(state.targetsReached).toBe(1)
+  })
+
+  it('resets motion and dwell across a long gap without snapping back to center', () => {
+    const points = frame(0)
+    let state = updatePenguinDeliveryState(createPenguinDeliveryState(penguin), points, baseline, penguin)
+    for (let t = 50; t <= 500; t += 50) state = updatePenguinDeliveryState(state, frame(t, 0.08), baseline, penguin)
+    expect(state.position).toBeGreaterThan(0.5)
+    const interrupted = updatePenguinDeliveryState(state, frame(1200), baseline, penguin)
+    expect(interrupted).toMatchObject({ status: 'POSE_UNAVAILABLE', position: state.position,
+      holdStartedAt: null, motion: { velocity: 0 }, targetsReached: 0 })
+    const resumed = updatePenguinDeliveryState(interrupted, frame(1250), baseline, penguin)
+    expect(resumed.position).toBe(state.position)
   })
 })

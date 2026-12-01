@@ -6,15 +6,17 @@ function isSession(value: unknown): value is TrainingSession {
   if (!value || typeof value !== 'object') return false
   const s = value as TrainingSession
   const numbers = [s.durationSeconds, s.totalTargets, s.completedTargets, s.successRate, s.score]
-  return typeof s.id === 'string' && s.id.length > 0 && typeof s.profileId === 'string' && typeof s.cycleId === 'string' && s.cycleId === 'local-' + s.source &&
+  return typeof s.id === 'string' && !!s.id.trim() && typeof s.profileId === 'string' && !!s.profileId.trim() && typeof s.cycleId === 'string' && s.cycleId === 'local-' + s.source &&
+    (s.motorCycleId === undefined || (typeof s.motorCycleId === 'string' && !!s.motorCycleId.trim())) &&
     ['camera', 'demo'].includes(s.source) && ['rabbit-fruit', 'penguin-delivery', 'star-reach', 'boat-balance'].includes(s.gameId) &&
     typeof s.startTime === 'string' && typeof s.endTime === 'string' && Number.isFinite(Date.parse(s.startTime)) && Number.isFinite(Date.parse(s.endTime)) &&
-    numbers.every(n => Number.isFinite(n) && n >= 0) && Number.isInteger(s.totalTargets) && Number.isInteger(s.completedTargets) &&
+    numbers.every(n => Number.isFinite(n) && n >= 0) && Number.isSafeInteger(s.totalTargets) && Number.isSafeInteger(s.completedTargets) &&
     Date.parse(s.endTime) >= Date.parse(s.startTime) && s.completedTargets <= s.totalTargets && s.score === s.completedTargets &&
     s.successRate === (s.totalTargets ? s.completedTargets / s.totalTargets : 0) && !!s.metrics && typeof s.metrics === 'object' &&
     !Array.isArray(s.metrics) && Object.entries(s.metrics).every(([name, value]) => {
       if (name === 'movementDirection') return ['left', 'right', 'both'].includes(String(value))
       if (name === 'selectedArm') return value === 'left' || value === 'right'
+      if (name === 'returnedToCenterCount') return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && value <= s.completedTargets
       return typeof value === 'number' && Number.isFinite(value) && value >= 0
     })
 }
@@ -43,7 +45,12 @@ export function saveTrainingSession(session: TrainingSession) {
   localStorage.setItem(trainingPrefix + session.id, JSON.stringify(session))
 }
 
-export function clearTrainingSessions() {
+export function clearTrainingSessions(preserveAssessment = false) {
   const keys = Array.from({ length: localStorage.length }, (_, index) => localStorage.key(index))
-  keys.filter((key): key is string => !!key?.startsWith(trainingPrefix)).forEach(key => localStorage.removeItem(key))
+  keys.filter((key): key is string => !!key?.startsWith(trainingPrefix)).forEach(key => {
+    if (preserveAssessment) {
+      try { if (JSON.parse(localStorage.getItem(key) ?? 'null')?.motorCycleId) return } catch { /* legacy malformed record */ }
+    }
+    localStorage.removeItem(key)
+  })
 }

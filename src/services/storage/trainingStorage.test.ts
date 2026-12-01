@@ -2,6 +2,8 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { clearTrainingSessions, readTrainingSessions, saveTrainingSession, trainingPrefix } from './trainingStorage'
 import type { TrainingSession } from '../../types/training'
 import { TrainingAttempt } from '../../features/training/trainingRecorder'
+import { buildReport } from '../../features/report/reportCalculator'
+import { emptyCase } from './storageService'
 
 afterEach(() => vi.unstubAllGlobals())
 const record: TrainingSession = {
@@ -48,6 +50,21 @@ it('rejects impossible statistics and preserves a failed save for retry', () => 
   expect(() => saveTrainingSession({ ...record, completedTargets: 3 })).toThrow()
   vi.stubGlobal('localStorage', { setItem: () => { throw new Error('QuotaExceeded') } })
   expect(() => saveTrainingSession(record)).toThrow('QuotaExceeded')
+})
+
+it.each([7, -1, .5])('rejects invalid return count %s and retains original invalid history outside the report', count => {
+  const values = storage()
+  const valid: TrainingSession = { ...record, gameId: 'penguin-delivery', metrics: { returnedToCenterCount: 1 } }
+  const invalid = { ...valid, id: 'invalid', metrics: { returnedToCenterCount: count } }
+  saveTrainingSession(valid)
+  expect(() => saveTrainingSession(invalid)).toThrow('训练记录校验失败')
+  const raw = JSON.stringify(invalid)
+  values.set(trainingPrefix + invalid.id, raw)
+  const read = readTrainingSessions()
+  expect(read.sessions).toEqual([valid])
+  expect(read.message).toContain('格式异常')
+  expect(buildReport('demo', emptyCase, null, read.sessions).sessions.map(s => s.id)).toEqual([valid.id])
+  expect(values.get(trainingPrefix + invalid.id)).toBe(raw)
 })
 
 it('cancels an ungranted or unstarted capture without allocating an ID or storing a record', () => {

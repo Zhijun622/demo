@@ -15,7 +15,7 @@ export class TrainingAttempt {
     if (!this.ended) this.receivedVideoFrame = true
   }
 
-  finish(input: Pick<TrainingSession, 'profileId' | 'gameId' | 'durationSeconds' | 'totalTargets' | 'completedTargets' | 'metrics'>) {
+  finish(input: Pick<TrainingSession, 'profileId' | 'motorCycleId' | 'gameId' | 'durationSeconds' | 'totalTargets' | 'completedTargets' | 'metrics'>) {
     if (this.ended) return
     this.ended = true
     if (this.source === 'camera' && !this.receivedVideoFrame) return null

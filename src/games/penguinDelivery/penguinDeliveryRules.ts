@@ -1,7 +1,8 @@
 import type { Point2D } from '../../types/pose'
 import { clamp, normalizeByShoulderWidth } from '../../utils/math'
 import { isPoseUsable, requiredPoseIndices } from '../../services/pose/poseQuality'
-import { calibrateShoulderWidth, continuousHold, freshTimestamp, type DisplayFrame } from '../displayFrame'
+import { calibrateShoulderWidth, continuousHold, freshTimestamp, maxFrameGapMs, type DisplayFrame } from '../displayFrame'
+import { followPenguin, penguinTuning, stillPenguin, type PenguinMotion, type PenguinMotionOptions } from './penguinMotion'
 
 export interface TorsoBaseline { centerX: number; shoulderWidth: number }
 const torsoIndices = requiredPoseIndices('penguin-delivery')
@@ -45,7 +46,7 @@ export interface PenguinOptions {
   directions: readonly Direction[]
   allowedRange: Range
   sensitivity: number
-  deadZone: number
+  motion: PenguinMotionOptions
   targetDistance: number
   targetRadius: number
   centerRadius: number
@@ -54,13 +55,15 @@ export interface PenguinOptions {
 }
 
 function validate(options: PenguinOptions) {
-  const { directions, allowedRange: { min, max }, sensitivity, deadZone, targetDistance,
+  const { directions, allowedRange: { min, max }, sensitivity, targetDistance,
     targetRadius, centerRadius, dwellMs, returnDwellMs } = options
+  const { deadZone, smoothingMs, maxSpeed, maxAcceleration, maxDeceleration } = options.motion
   if (!directions.length || directions.some(d => d !== 'left' && d !== 'right') ||
-    ![min, max, sensitivity, deadZone, targetDistance, targetRadius, centerRadius, dwellMs, returnDwellMs].every(Number.isFinite) ||
+    ![min, max, sensitivity, deadZone, smoothingMs, maxSpeed, maxAcceleration, maxDeceleration, targetDistance, targetRadius, centerRadius, dwellMs, returnDwellMs].every(Number.isFinite) ||
     sensitivity <= 0 || deadZone < 0 || targetRadius <= 0 || centerRadius <= 0 ||
     targetDistance <= targetRadius + centerRadius || targetDistance + targetRadius > (max - min) / 2 ||
-    dwellMs <= 0 || returnDwellMs <= 0) throw new RangeError('企鹅方向、目标区域或保持参数无效')
+    dwellMs <= 0 || returnDwellMs <= 0 || smoothingMs <= 0 || maxSpeed <= 0 || maxAcceleration <= 0 || maxDeceleration <= 0)
+    throw new RangeError('企鹅方向、目标区域、运动或保持参数无效')
 }
 
 export function checkPenguinTargetReached(position: number, direction: Direction, options: PenguinOptions) {
@@ -72,11 +75,23 @@ export function checkReturnedToCenter(position: number, options: PenguinOptions)
   return Math.abs(position - center(options.allowedRange)) <= options.centerRadius
 }
 
+export function penguinDestination(phase: PenguinState['phase'], direction: Direction, options: PenguinOptions) {
+  const star = phase === 'MOVE_TO_TARGET'
+  return { x: center(options.allowedRange) + (star ? (direction === 'left' ? -1 : 1) * options.targetDistance : 0),
+    radius: star ? options.targetRadius : options.centerRadius, star }
+}
+
+export function penguinGuidanceDirection(position: number, destination: { x: number; radius: number }) {
+  const delta = destination.x - position
+  return Math.abs(delta) <= destination.radius ? 'hold' : delta < 0 ? 'left' : 'right'
+}
+
 export interface PenguinState {
   phase: 'CENTER_READY' | 'MOVE_TO_TARGET' | 'TARGET_REACHED' | 'RETURN_TO_CENTER' | 'ROUND_COMPLETE'
   status: 'TRACKING' | 'POSE_UNAVAILABLE' | 'PAUSED'
   direction: Direction
   position: number
+  motion: PenguinMotion
   targetsReached: number
   rounds: number
   lastTimestamp: number | null
@@ -85,8 +100,13 @@ export interface PenguinState {
 
 export function createPenguinDeliveryState(options: PenguinOptions): PenguinState {
   validate(options)
+  const position = center(options.allowedRange)
   return { phase: 'CENTER_READY', status: 'POSE_UNAVAILABLE', direction: options.directions[0],
-    position: center(options.allowedRange), targetsReached: 0, rounds: 0, lastTimestamp: null, holdStartedAt: null }
+    position, motion: stillPenguin(position), targetsReached: 0, rounds: 0, lastTimestamp: null, holdStartedAt: null }
+}
+
+export function suspendPenguinInput(state: PenguinState): PenguinState {
+  return { ...state, motion: stillPenguin(state.position), lastTimestamp: null, holdStartedAt: null }
 }
 
 export function updatePenguinDeliveryState(state: PenguinState, frame: DisplayFrame, baseline: TorsoBaseline | null,
@@ -95,12 +115,24 @@ export function updatePenguinDeliveryState(state: PenguinState, frame: DisplayFr
   const { timestamp: now, displayLandmarks: p } = frame
   const fresh = freshTimestamp(now, state.lastTimestamp)
   const next: PenguinState = { ...state, lastTimestamp: fresh ? now : state.lastTimestamp, holdStartedAt: null }
-  if (paused) return { ...next, status: 'PAUSED' }
+  if (paused) return { ...suspendPenguinInput(state), status: 'PAUSED' }
   const shift = fresh && isPoseUsable(p, torsoIndices) ? calculateTorsoCenterShift(p[11], p[12], p[23], p[24], baseline) : null
-  if (shift === null) return { ...next, status: 'POSE_UNAVAILABLE' }
+  const elapsedMs = state.lastTimestamp === null ? 0 : now - state.lastTimestamp
+  if (shift === null || elapsedMs > maxFrameGapMs) return { ...suspendPenguinInput(state), status: 'POSE_UNAVAILABLE' }
   next.status = 'TRACKING'
-  next.position = mapPenguinPosition(applyMovementDeadZone(shift, options.deadZone), options.sensitivity, options.allowedRange)
-  const atCenter = checkReturnedToCenter(next.position, options)
+  const deadZoneShift = applyMovementDeadZone(shift, options.motion.deadZone)
+  const targetPosition = mapPenguinPosition(deadZoneShift, options.sensitivity, options.allowedRange)
+  const destination = penguinDestination(state.phase, state.direction, options)
+  const inputError = Math.abs(targetPosition - destination.x)
+  const near = Math.abs(state.position - destination.x) <= destination.radius * penguinTuning.approachScale
+  // Only assist an input already inside the valid zone. Scoring still uses the unassisted input.
+  const assist = near ? 0.4 * Math.max(0, 1 - inputError / destination.radius) : 0
+  const assistedPosition = targetPosition + assist * (destination.x - targetPosition)
+  const movement = followPenguin(state.position, { ...state.motion, rawShift: shift, deadZoneShift, targetPosition: assistedPosition },
+    elapsedMs, options.motion, options.allowedRange, destination)
+  next.position = movement.position
+  next.motion = { ...movement.motion, targetPosition }
+  const atCenter = checkReturnedToCenter(next.position, options) && checkReturnedToCenter(targetPosition, options)
   switch (state.phase) {
     case 'ROUND_COMPLETE':
       return { ...next, phase: 'CENTER_READY', direction: options.directions[state.rounds % options.directions.length] }
@@ -109,7 +141,8 @@ export function updatePenguinDeliveryState(state: PenguinState, frame: DisplayFr
     case 'TARGET_REACHED':
       return { ...next, phase: 'RETURN_TO_CENTER' }
     case 'MOVE_TO_TARGET':
-      if (!checkPenguinTargetReached(next.position, state.direction, options)) return next
+      if (!checkPenguinTargetReached(next.position, state.direction, options) ||
+        !checkPenguinTargetReached(targetPosition, state.direction, options)) return next
       next.holdStartedAt = continuousHold(now, state.lastTimestamp, state.holdStartedAt)
       if (now - next.holdStartedAt < options.dwellMs) return next
       return { ...next, phase: 'TARGET_REACHED', targetsReached: state.targetsReached + 1, holdStartedAt: null }
