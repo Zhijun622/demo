@@ -16,14 +16,14 @@ export async function analyzeVideo(file: File, url: string, setup: AnalysisSetup
       progress({ phase: 'model', processed: 0, total: null })
       const { model, delegate } = await createPoseLandmarker({ numPoses: 2, signal })
       try {
-        return await scan(source, setup, precheck, signal, progress, (frame, modelTime) => model.detectForVideo(frame.canvas, modelTime).landmarks, delegate, onPartial)
+        return await scanDecodedVideo(source, setup, precheck, signal, progress, (frame, modelTime) => model.detectForVideo(frame.canvas, modelTime).landmarks, delegate, onPartial)
       } finally { model.close() }
     } finally { source.close() }
   } finally { running = false }
 }
 
-type Source = Awaited<ReturnType<typeof openVideo>>
-type Detect = (frame: SourceFrame, modelTime: number) => ReadonlyArray<ReadonlyArray<NonNullable<AnalyzedFrame['points'][number]>>>
+export type AnalysisSource = Awaited<ReturnType<typeof openVideo>>
+export type FrameDetector = (frame: SourceFrame, modelTime: number) => ReadonlyArray<ReadonlyArray<NonNullable<AnalyzedFrame['points'][number]>>>
 export interface VideoAnalysis {
   metadata: VideoMetadata
   frames: AnalyzedFrame[]
@@ -31,15 +31,15 @@ export interface VideoAnalysis {
   delegate: 'GPU' | 'CPU'
 }
 
-async function* sampleFrames(source: Source, fractions: number[]) {
+async function* sampleFrames(source: AnalysisSource, fractions: number[]) {
   for (const fraction of fractions) {
     const frame = await source.sample(source.metadata.firstTime + fraction * source.metadata.duration)
     if (frame) yield frame
   }
 }
 
-async function scan(source: Source, setup: AnalysisSetup, precheck: boolean, signal: AbortSignal,
-  progress: (value: AnalysisProgress) => void, detect: Detect, delegate: VideoAnalysis['delegate'],
+export async function scanDecodedVideo(source: AnalysisSource, setup: AnalysisSetup, precheck: boolean, signal: AbortSignal,
+  progress: (value: AnalysisProgress) => void, detect: FrameDetector, delegate: VideoAnalysis['delegate'],
   onPartial?: (snapshot: () => VideoAnalysis) => void): Promise<VideoAnalysis> {
   const fractions = [.02, .25, .5, .75, .96]
   const sampled = precheck && source.metadata.method === 'webcodecs_pts'

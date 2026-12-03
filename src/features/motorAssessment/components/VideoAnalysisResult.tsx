@@ -100,7 +100,7 @@ export default function VideoAnalysisResult({ url, task, analysis, events, edit,
       </svg>}
       {current&&contacts?.filter(event=>event.sourceFrame===index+1).map(event=>
         <span className="gait-marker" data-side={event.side} key={event.eventId}
-          style={{left:event.x*100+'%',top:event.y*100+'%'}}>{event.side==='left'?'左':'右'}</span>)}
+          style={{left:event.x*100+'%',top:event.y*100+'%'}}>{event.identity==='UNKNOWN'?'?':event.side==='left'?'左':'右'}</span>)}
     </div>
     {videoError && <p role="alert">无法播放原视频，不能确认事件。请转换后重新上传。</p>}
     <div className="video-timeline">
@@ -112,8 +112,10 @@ export default function VideoAnalysisResult({ url, task, analysis, events, edit,
         <button disabled={index === sequence.length - 1} onClick={() => seek(index + 1)}>下一帧</button>
       </div>
       {!!contacts?.length&&<div className="video-timeline-actions">
-        <button onClick={()=>seek(contacts[0].sourceFrame-1)}>查看首个自动落脚</button>
-        <button onClick={()=>seek(contacts.at(-1)!.sourceFrame-1)}>查看末个自动落脚</button>
+        <button disabled={!contacts.some(e=>e.sourceFrame<index+1)} onClick={()=>seek(contacts.filter(e=>e.sourceFrame<index+1).at(-1)!.sourceFrame-1)}>上一事件</button>
+        <button disabled={!contacts.some(e=>e.sourceFrame>index+1)} onClick={()=>seek(contacts.find(e=>e.sourceFrame>index+1)!.sourceFrame-1)}>下一事件</button>
+        <button onClick={()=>seek(contacts[0].sourceFrame-1)}>首个事件</button>
+        <button onClick={()=>seek(contacts.at(-1)!.sourceFrame-1)}>末个事件</button>
       </div>}
       {!current && !videoError && <small>等待播放器确认对应的视频帧。可以用时间轴重新定位。</small>}
     </div>

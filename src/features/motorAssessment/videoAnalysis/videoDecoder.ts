@@ -69,7 +69,13 @@ function closeVideo(video: HTMLVideoElement) {
   video.remove()
 }
 
-async function nativeDecoder(file: File, url: string, signal: AbortSignal): Promise<DecodedVideo> {
+export interface VideoDecodeOptions {
+  /** Experiment-only override. The production path keeps its 960 px cap. */
+  maxWidth?: number
+}
+
+async function nativeDecoder(file: File, url: string, signal: AbortSignal,
+  options: VideoDecodeOptions = {}): Promise<DecodedVideo> {
   signal.throwIfAborted()
   const video = document.createElement('video')
   video.muted = true
@@ -90,7 +96,7 @@ async function nativeDecoder(file: File, url: string, signal: AbortSignal): Prom
     }
     validateVideoMetadata(metadata)
     const canvas = document.createElement('canvas')
-    canvas.width = Math.min(960, metadata.width)
+    canvas.width = Math.min(options.maxWidth ?? 960, metadata.width)
     canvas.height = Math.round(canvas.width * metadata.height / metadata.width)
     const context = canvas.getContext('2d')!
     async function* frames(): AsyncGenerator<SourceFrame, void, unknown> {
@@ -136,7 +142,8 @@ async function nativeDecoder(file: File, url: string, signal: AbortSignal): Prom
   }
 }
 
-export async function openVideo(file: File, url: string, signal: AbortSignal): Promise<DecodedVideo> {
+export async function openVideo(file: File, url: string, signal: AbortSignal,
+  options: VideoDecodeOptions = {}): Promise<DecodedVideo> {
   validateVideoFile(file)
   signal.throwIfAborted()
   const input = new Input({ source: new BlobSource(file), formats: [MP4, QTFF, WEBM, MATROSKA] })
@@ -159,7 +166,7 @@ export async function openVideo(file: File, url: string, signal: AbortSignal): P
     metadata.totalFrames = stats.packetCount
     validateVideoMetadata(metadata)
     if (!stats.packetCount) throw new Error(decodeHelp)
-    const sink = new CanvasSink(track, { width: Math.min(960, width), poolSize: 1 })
+    const sink = new CanvasSink(track, { width: Math.min(options.maxWidth ?? 960, width), poolSize: 1 })
     const first = await sink.getCanvas(firstTime + 0.0005)
     if (!first) throw new Error(decodeHelp)
     const frame = (sample: NonNullable<typeof first>): SourceFrame => ({
@@ -174,6 +181,6 @@ export async function openVideo(file: File, url: string, signal: AbortSignal): P
     close()
     signal.throwIfAborted()
     if (error instanceof Error && /超过|分辨率过高/.test(error.message)) throw error
-    return nativeDecoder(file, url, signal)
+    return nativeDecoder(file, url, signal, options)
   }
 }

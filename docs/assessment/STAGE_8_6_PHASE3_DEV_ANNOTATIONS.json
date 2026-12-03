@@ -1,0 +1,118 @@
+[
+  {
+    "schemaVersion": 1,
+    "videoId": "ef24effef8ce542dd93bb8f04f3a1a7966f2e7e9f0cfd770690a2404c82993d8",
+    "subjectId": null,
+    "sourcePathOrUrl": "01_侧面直线行走_M01-M08-M10/LJMU-side-bright-walk.mp4",
+    "sourceHash": "ef24effef8ce542dd93bb8f04f3a1a7966f2e7e9f0cfd770690a2404c82993d8",
+    "annotatorId": "8.4 单人图像复核",
+    "annotatorRole": "development annotation migrated from stage 8.5",
+    "independence": "development_only",
+    "createdAt": null,
+    "updatedAt": "2026-12-02T14:59:06.774Z",
+    "events": [
+      {
+        "eventId": "ef24effef8ce-ic-1",
+        "sourceTimestampSeconds": 0.2,
+        "eventType": "IC",
+        "side": "right",
+        "certainty": "probable",
+        "note": "未独立复核；未双评；仅标注区间"
+      },
+      {
+        "eventId": "ef24effef8ce-ic-2",
+        "sourceTimestampSeconds": 0.6666666666666666,
+        "eventType": "IC",
+        "side": "left",
+        "certainty": "probable",
+        "note": "未独立复核；未双评；仅标注区间"
+      },
+      {
+        "eventId": "ef24effef8ce-ic-3",
+        "sourceTimestampSeconds": 1.1666666666666667,
+        "eventType": "IC",
+        "side": "right",
+        "certainty": "probable",
+        "note": "未独立复核；未双评；仅标注区间"
+      },
+      {
+        "eventId": "ef24effef8ce-ic-4",
+        "sourceTimestampSeconds": 1.6333333333333333,
+        "eventType": "IC",
+        "side": "left",
+        "certainty": "probable",
+        "note": "未独立复核；未双评；仅标注区间"
+      },
+      {
+        "eventId": "ef24effef8ce-ic-5",
+        "sourceTimestampSeconds": 2.1,
+        "eventType": "IC",
+        "side": "right",
+        "certainty": "probable",
+        "note": "未独立复核；未双评；仅标注区间"
+      }
+    ],
+    "uncertainIntervals": [],
+    "notes": [
+      "迁移自阶段 8.5 单人开发标注；没有 TO、独立双评者、压力板或同步参考，不作为准确率真值。"
+    ]
+  },
+  {
+    "schemaVersion": 1,
+    "videoId": "dca5da8ff21486eb89f26ebb1341f659e9feb3b27be45e7f7754805057cc5314",
+    "subjectId": null,
+    "sourcePathOrUrl": "01_侧面直线行走_M01-M08-M10/side-crop.mp4",
+    "sourceHash": "dca5da8ff21486eb89f26ebb1341f659e9feb3b27be45e7f7754805057cc5314",
+    "annotatorId": "stage833-contact-reference",
+    "annotatorRole": "development annotation migrated from stage 8.5",
+    "independence": "development_only",
+    "createdAt": null,
+    "updatedAt": "2026-12-02T14:59:06.774Z",
+    "events": [
+      {
+        "eventId": "dca5da8ff214-ic-1",
+        "sourceTimestampSeconds": 0.1334668001334668,
+        "eventType": "IC",
+        "side": "right",
+        "certainty": "probable",
+        "note": "未独立复核；未双评；仅标注区间"
+      },
+      {
+        "eventId": "dca5da8ff214-ic-2",
+        "sourceTimestampSeconds": 0.6006006006006006,
+        "eventType": "IC",
+        "side": "left",
+        "certainty": "probable",
+        "note": "未独立复核；未双评；仅标注区间"
+      },
+      {
+        "eventId": "dca5da8ff214-ic-3",
+        "sourceTimestampSeconds": 1.0343677010343677,
+        "eventType": "IC",
+        "side": "right",
+        "certainty": "probable",
+        "note": "未独立复核；未双评；仅标注区间"
+      },
+      {
+        "eventId": "dca5da8ff214-ic-4",
+        "sourceTimestampSeconds": 1.5015015015015014,
+        "eventType": "IC",
+        "side": "left",
+        "certainty": "probable",
+        "note": "未独立复核；未双评；仅标注区间"
+      },
+      {
+        "eventId": "dca5da8ff214-ic-5",
+        "sourceTimestampSeconds": 1.9686353019686353,
+        "eventType": "IC",
+        "side": "right",
+        "certainty": "probable",
+        "note": "未独立复核；未双评；仅标注区间"
+      }
+    ],
+    "uncertainIntervals": [],
+    "notes": [
+      "迁移自阶段 8.5 单人开发标注；没有 TO、独立双评者、压力板或同步参考，不作为准确率真值。"
+    ]
+  }
+]

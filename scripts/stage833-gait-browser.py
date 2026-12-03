@@ -144,7 +144,7 @@ try:
   click(label)
  click('保存复核摘要')
  wait("document.body.innerText.includes('摘要已保存')")
- row3=js("Object.values(localStorage).filter(v=>v.includes('gait-auto.2')).map(JSON.parse).find(r=>r.metric==='M03')")
+ row3=js("Object.values(localStorage).filter(v=>v.includes('gait-auto.3')).map(JSON.parse).find(r=>r.metric==='M03')")
  assert row3['videoId']==original and row3['gait']['start']>0 and row3['gait']['end']<json.loads(serialized[1])['gait']['end']
  assert js("localStorage.getItem("+json.dumps(serialized[0])+")")==serialized[1]
  click('视频评估')

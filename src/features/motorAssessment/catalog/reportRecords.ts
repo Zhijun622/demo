@@ -6,7 +6,7 @@ export interface Entry {
  status:'已完成'|'数据质量不足'|'安全中止'|'待人工复核'
  grade:'A'|'B'|'C'|null; reading:Reading|null; marks:Mark[]
  reviewActions?:{at:string;action:string;marks:Mark[]}[]
- videoId?:string; gait?:{method?:string;compensatedSideFrames?:{side:string;time:number}[];phaseTimes?:number[];compensatedTimes?:number[];protocol:string; events:import('./gaitDetection').FootContact[]; start:number; end:number; steps:number; distance:number|null; coverage:number; fps:number};
+ videoId?:string; gait?:{review?:{original:import('./gaitDetection').FootContact[];confirmed:boolean;distanceEndpoints:number[]|null;changes:{at:string;action:string;before:import('./gaitDetection').FootContact[];after:import('./gaitDetection').FootContact[]}[]};method?:string;compensatedSideFrames?:{side:string;time:number}[];phaseTimes?:number[];compensatedTimes?:number[];protocol:string; events:import('./gaitDetection').FootContact[]; start:number; end:number; steps:number; distance:number|null; coverage:number; fps:number};
  protocol?:string; conditions?:string; explanation?:string; quality?:string; reviews?:number; duration?:number; distance?:number
  reaction?: {eligible:number; noResponse:number; invalid:number; pending:number}
  travelDirection?:ReturnType<typeof import('./walkingTracks').walkingDirection>; endReason?:string; side?:string; direction?:number; posture?:string; method?:string

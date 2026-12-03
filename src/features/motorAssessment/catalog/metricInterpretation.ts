@@ -30,7 +30,10 @@ export function explainReading(card: Card, row: Entry) {
   const value = formatReading(row.reading.value, card.unit) + ' ' + card.unit
   const prefix = card.id === 'M01' && row.duration !== undefined && row.distance !== undefined
     ? '源视频两次躯干过线相隔 '+walkingTime(row.duration)+' 秒，区间距离 '+row.distance+' m。' : ''
-  const steps = row.gait ? '自动确认 '+row.gait.events.length+' 次落脚，计算 '+row.gait.steps+' 个完整步'+(row.gait.distance!==null?'，实测 '+row.gait.distance+' m':'')+'。' : ''
+  const gait=row.gait
+  const steps=!gait?'':gait.method==='rhythm'?'依据双足分合周期估计，未确认实际落脚时刻。':
+    gait.method==='stride'?'依据同侧完整周期估计步频。':
+    (gait.method==='reviewed'?'人工复核 ':'自动识别 ')+gait.events.length+' 次落脚，计算 '+gait.steps+' 个完整步'+(gait.distance!==null?'，实测 '+gait.distance+' m':'')+'。'
   const count = row.reading.count === undefined ? '' : '，'+(card.id==='M18'?'换步':'独立接触')+' '+row.reading.count+' 次'
   const end = row.endReason ? '。结束原因为'+row.endReason : ''
   return prefix+steps+'本次'+interpretation[card.id].measure+'为 '+value+count+end+'。'

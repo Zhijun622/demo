@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Phase 4 步态事件标注工具</title>
+<style>
+body{font:16px system-ui;max-width:1180px;margin:auto;padding:24px;color:#173b35}video{width:100%;max-height:560px;background:#111}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0;align-items:center}button,input,select{font:inherit;padding:8px 12px}table{width:100%;border-collapse:collapse}td,th{padding:7px;border-bottom:1px solid #ccd;text-align:left}
+.notice{background:#fff7d6;padding:12px;border-radius:8px}.status{background:#e8f4f1;padding:10px;border-radius:8px}code{font-size:13px}.hidden{display:none}
+</style>
+<h1>步态 IC / TO 开发标注工具</h1>
+<p class="notice">默认是独立盲法模式，不显示算法候选或骨架。人工标注不是压力板真值；没有独立双评和同步参照时，不得报告独立准确率。</p>
+<div class="row">
+  <label>视频 <input id="file" type="file" accept="video/*"></label>
+  <label>源 PTS 清单 <input id="ptsFile" type="file" accept="application/json,.json"></label>
+  <label>导入标注 <input id="annotationFile" type="file" accept="application/json,.json"></label>
+  <label>算法候选 <input id="candidateFile" type="file" accept="application/json,.json"></label>
+</div>
+<div class="row"><input id="videoId" placeholder="video ID"><input id="subjectId" placeholder="subject/source group（可空）"><input id="annotator" placeholder="annotator ID">
+  <label><input id="blind" type="checkbox" checked> 独立盲法</label><label><input id="comparison" type="checkbox"> 对照模式</label></div>
+<video id="video" controls></video>
+<div class="row"><button id="slower">0.25×</button><button id="half">0.5×</button><button id="normal">1×</button><button id="prevFrame">上一源帧</button><button id="nextFrame">下一源帧</button></div>
+<p class="status">媒体时间 <strong id="time">0.000</strong> s · 源 PTS <strong id="pts">未载入</strong> · 源帧 <strong id="frame">未载入</strong> · SHA-256 <code id="hash">等待视频</code></p>
+<p id="frameNotice" class="notice">未载入源 PTS 清单时，媒体时间可用于粗略定位，但“上一/下一源帧”禁用；工具不会用固定 1/30 秒冒充精确逐帧。</p>
+<div class="row">
+  <button data-event="IC" data-side="left">左 IC（1）</button><button data-event="IC" data-side="right">右 IC（2）</button><button data-event="IC" data-side="UNKNOWN">未知侧 IC（3）</button>
+  <button data-event="TO" data-side="left">左 TO（4）</button><button data-event="TO" data-side="right">右 TO（5）</button><button data-event="TO" data-side="UNKNOWN">未知侧 TO（6）</button>
+  <select id="certainty"><option value="certain">确定</option><option value="probable">较可能</option><option value="uncertain">不确定</option></select>
+</div>
+<div class="row"><button id="markStart">区间起点</button><button id="markEnd">区间终点</button>
+  <select id="intervalKind"><option value="uncertain">不确定</option><option value="not_visible">不可见</option><option value="disputed">争议</option></select>
+  <input id="uncertainReason" placeholder="区间原因"><button id="annotatedStart">标注范围起点</button><button id="annotatedEnd">标注范围终点</button>
+  <button id="undo">撤销最近操作</button><button id="save">导出 JSON</button></div>
+<p>快捷键：J/K/L 后退 0.1 s、暂停/播放、前进 0.1 s；逗号/句号移动到上一/下一真实源 PTS；1—6 标记事件。</p>
+<h2>人工事件</h2>
+<table><thead><tr><th>源 PTS</th><th>源帧</th><th>事件</th><th>侧别</th><th>确定性</th><th>操作</th></tr></thead><tbody id="events"></tbody></table>
+<h2>不确定/不可见/争议区间</h2><table><thead><tr><th>起止</th><th>类别</th><th>原因</th><th>操作</th></tr></thead><tbody id="intervals"></tbody></table>
+<section id="candidateSection" class="hidden"><h2>算法候选（仅对照模式）</h2><pre id="candidates"></pre></section>
+<script>
+const $=selector=>document.querySelector(selector), video=$('#video');
+let events=[], uncertain=[], annotated=[], history=[], intervalStart=null, annotatedRangeStart=null, source='', sourceHash=null, objectUrl=null, exportUrl=null, createdAt=null, pts=[];
+const snapshot=()=>history.push(JSON.stringify({events,uncertain,annotated,intervalStart,annotatedRangeStart}));
+const nearestPts=()=>{if(!pts.length)return null;let best=0;for(let i=1;i<pts.length;i++){if(Math.abs(pts[i].time-video.currentTime)<Math.abs(pts[best].time-video.currentTime))best=i}return {index:best,time:pts[best].time,sourceFrame:pts[best].sourceFrame}};
+const current=()=>nearestPts()||{index:null,time:video.currentTime,sourceFrame:null};
+function show(){const here=current();$('#time').textContent=video.currentTime.toFixed(3);$('#pts').textContent=here.index===null?'媒体时间（非源帧清单）':here.time.toFixed(6);$('#frame').textContent=here.index===null?'未载入':String(here.sourceFrame);
+  $('#prevFrame').disabled=$('#nextFrame').disabled=!pts.length;$('#frameNotice').classList.toggle('hidden',pts.length>0);
+  $('#events').innerHTML=events.slice().sort((a,b)=>a.sourceTimestampSeconds-b.sourceTimestampSeconds).map(x=>`<tr><td>${x.sourceTimestampSeconds.toFixed(6)}</td><td>${x.sourceFrame??'—'}</td><td>${x.eventType}</td><td>${x.side}</td><td>${x.certainty}</td><td><button data-edit="${x.eventId}">修改</button> <button data-delete="${x.eventId}">删除</button></td></tr>`).join('');
+  $('#intervals').innerHTML=uncertain.map((x,i)=>`<tr><td>${x.startSeconds.toFixed(3)}–${x.endSeconds.toFixed(3)}</td><td>${x.kind}</td><td>${x.reason}</td><td><button data-delete-interval="${i}">删除</button></td></tr>`).join('');}
+function resetForVideo(){events=[];uncertain=[];annotated=[];history=[];intervalStart=null;annotatedRangeStart=null;createdAt=null;pts=[];$('#candidates').textContent='';show()}
+async function fileHash(file){const bytes=await file.arrayBuffer();return [...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(x=>x.toString(16).padStart(2,'0')).join('')}
+$('#file').onchange=async e=>{const file=e.target.files[0];if(!file)return;if(objectUrl)URL.revokeObjectURL(objectUrl);resetForVideo();source=file.name;objectUrl=URL.createObjectURL(file);video.src=objectUrl;$('#videoId').value=file.name.replace(/\.[^.]+$/,'');$('#hash').textContent='计算中…';sourceHash=await fileHash(file);$('#hash').textContent=sourceHash;show()};
+$('#ptsFile').onchange=async e=>{const file=e.target.files[0];if(!file)return;const value=JSON.parse(await file.text());const values=Array.isArray(value)?value:(value.frames||value.sourcePts||[]);pts=values.map((entry,index)=>typeof entry==='number'?{sourceFrame:index,time:entry}:{sourceFrame:Number.isInteger(entry.sourceFrame)?entry.sourceFrame:index,time:Number(entry.pts??entry.time)}).filter(entry=>Number.isFinite(entry.time));if(pts.some((x,i)=>i>0&&x.time<=pts[i-1].time)){pts=[];alert('PTS 必须严格递增');}show()};
+$('#annotationFile').onchange=async e=>{const file=e.target.files[0];if(!file)return;const doc=JSON.parse(await file.text());if(!video.src)return alert('请先选择对应视频');if(doc.sourceHash&&sourceHash&&doc.sourceHash!==sourceHash)return alert('标注文件 SHA-256 与当前视频不一致，未导入');snapshot();events=doc.events||[];uncertain=doc.uncertainIntervals||[];annotated=doc.annotatedIntervals||[];createdAt=doc.createdAt||null;$('#videoId').value=doc.videoId||$('#videoId').value;$('#subjectId').value=doc.subjectId||'';$('#annotator').value=doc.annotatorId||'';show()};
+$('#candidateFile').onchange=async e=>{$('#candidates').textContent=e.target.files[0]?await e.target.files[0].text():''};
+function addEvent(eventType,side){if(!video.src)return alert('请先选择视频');const here=current();snapshot();events.push({eventId:crypto.randomUUID(),sourceTimestampSeconds:here.time,sourceFrame:here.sourceFrame,eventType,side,certainty:$('#certainty').value});show()}
+document.querySelectorAll('[data-event]').forEach(button=>button.onclick=()=>addEvent(button.dataset.event,button.dataset.side));
+$('#events').onclick=e=>{const id=e.target.dataset.delete||e.target.dataset.edit;if(!id)return;const index=events.findIndex(x=>x.eventId===id);if(index<0)return;snapshot();if(e.target.dataset.delete)events.splice(index,1);else{const type=prompt('事件类型 IC/TO',events[index].eventType);const side=prompt('侧别 left/right/UNKNOWN',events[index].side);const time=Number(prompt('源 PTS（秒）',events[index].sourceTimestampSeconds));if(['IC','TO'].includes(type)&&['left','right','UNKNOWN'].includes(side)&&Number.isFinite(time)){const best=pts.length?pts.reduce((closest,x,i)=>Math.abs(x.time-time)<Math.abs(pts[closest].time-time)?i:closest,0):null;events[index]={...events[index],eventType:type,side,sourceTimestampSeconds:time,sourceFrame:best===null?null:pts[best].sourceFrame}}}show()};
+$('#markStart').onclick=()=>{if(!video.src)return alert('请先选择视频');snapshot();intervalStart=current().time};
+$('#markEnd').onclick=()=>{const end=current().time;if(intervalStart===null||end<=intervalStart)return alert('请先标记更早的起点');snapshot();uncertain.push({startSeconds:intervalStart,endSeconds:end,kind:$('#intervalKind').value,reason:$('#uncertainReason').value||'人工不确定'});intervalStart=null;show()};
+$('#annotatedStart').onclick=()=>{if(!video.src)return alert('请先选择视频');snapshot();annotatedRangeStart=current().time};
+$('#annotatedEnd').onclick=()=>{const end=current().time;if(annotatedRangeStart===null||end<=annotatedRangeStart)return alert('请先标记更早的标注范围起点');snapshot();annotated.push({startSeconds:annotatedRangeStart,endSeconds:end});annotatedRangeStart=null;show()};
+$('#intervals').onclick=e=>{const index=Number(e.target.dataset.deleteInterval);if(!Number.isInteger(index))return;snapshot();uncertain.splice(index,1);show()};
+$('#undo').onclick=()=>{const last=history.pop();if(!last)return;({events,uncertain,annotated,intervalStart,annotatedRangeStart}=JSON.parse(last));show()};
+function seekFrame(delta){if(!pts.length)return;const here=current();const index=Math.max(0,Math.min(pts.length-1,here.index+delta));video.currentTime=pts[index].time}
+$('#prevFrame').onclick=()=>seekFrame(-1);$('#nextFrame').onclick=()=>seekFrame(1);$('#slower').onclick=()=>video.playbackRate=.25;$('#half').onclick=()=>video.playbackRate=.5;$('#normal').onclick=()=>video.playbackRate=1;
+function mode(){const visible=!$('#blind').checked&&$('#comparison').checked;$('#candidateSection').classList.toggle('hidden',!visible)}$('#blind').onchange=mode;$('#comparison').onchange=mode;
+$('#save').onclick=()=>{if(!video.src)return alert('请先选择视频');if(!$('#annotator').value.trim())return alert('请填写标注者 ID');const now=new Date().toISOString();const doc={schemaVersion:2,videoId:$('#videoId').value,subjectId:$('#subjectId').value||null,sourcePathOrUrl:source,sourceHash,annotatorId:$('#annotator').value.trim(),annotatorRole:'human development annotator',independence:$('#blind').checked?'independent':'development_only',createdAt:createdAt||now,updatedAt:now,events:events.slice().sort((a,b)=>a.sourceTimestampSeconds-b.sourceTimestampSeconds),uncertainIntervals:uncertain,annotatedIntervals:annotated,videoMetadata:{durationSeconds:Number.isFinite(video.duration)?video.duration:null,ptsSource:pts.length?'analysis_pts':'media_time_only'},notes:pts.length?[]:['未载入源 PTS 清单；事件只有媒体时间，源帧编号留空。']};if(exportUrl)URL.revokeObjectURL(exportUrl);exportUrl=URL.createObjectURL(new Blob([JSON.stringify(doc,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=exportUrl;a.download=(doc.videoId||'annotation')+'.gait-annotations.json';a.click();setTimeout(()=>{URL.revokeObjectURL(exportUrl);exportUrl=null},0)};
+video.ontimeupdate=show;window.onkeydown=e=>{if(e.target.matches('input,select'))return;const map={1:['IC','left'],2:['IC','right'],3:['IC','UNKNOWN'],4:['TO','left'],5:['TO','right'],6:['TO','UNKNOWN']};if(map[e.key])addEvent(...map[e.key]);if(e.key==='k')video.paused?video.play():video.pause();if(e.key==='j')video.currentTime=Math.max(0,video.currentTime-.1);if(e.key==='l')video.currentTime+=.1;if(e.key===',')seekFrame(-1);if(e.key==='.')seekFrame(1)};
+window.onbeforeunload=()=>{if(objectUrl)URL.revokeObjectURL(objectUrl);if(exportUrl)URL.revokeObjectURL(exportUrl)};show();
+</script>
+</html>

@@ -18,6 +18,15 @@ it('falls back to CPU when GPU initialization fails', async () => {
   expect(vi.mocked(PoseLandmarker.createFromOptions).mock.calls[1][1]).toMatchObject({ runningMode: 'VIDEO', numPoses: 1 })
 })
 
+it('can load an explicitly selected official model for an isolated benchmark', async () => {
+  const fetchMock = vi.fn().mockResolvedValue(new Response(new Uint8Array([1])))
+  vi.stubGlobal('fetch', fetchMock)
+  vi.mocked(FilesetResolver.forVisionTasks).mockResolvedValue({ wasmLoaderPath: '/wasm/loader.js', wasmBinaryPath: '/wasm/file.wasm' })
+  vi.mocked(PoseLandmarker.createFromOptions).mockResolvedValue({} as PoseLandmarker)
+  await createPoseLandmarker({ modelUrl: '/@fs/stage86/pose_landmarker_full.task' })
+  expect(fetchMock).toHaveBeenCalledWith('/@fs/stage86/pose_landmarker_full.task', { signal: undefined })
+})
+
 it('reports missing local model without creating an inference instance', async () => {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('', { status: 404 })))
   await expect(createPoseLandmarker()).rejects.toThrow('本地姿态模型加载失败')

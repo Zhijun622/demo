@@ -1,9 +1,13 @@
 import { FilesetResolver, PoseLandmarker } from '@mediapipe/tasks-vision'
 
-export async function createPoseLandmarker({ numPoses = 1, signal }: { numPoses?: number; signal?: AbortSignal } = {}) {
+export async function createPoseLandmarker({ numPoses = 1, signal, modelUrl }: {
+  numPoses?: number
+  signal?: AbortSignal
+  modelUrl?: string
+} = {}) {
   const base = import.meta.env.BASE_URL
   const vision = await FilesetResolver.forVisionTasks(base + 'wasm')
-  const response = await fetch(base + 'models/pose_landmarker_lite.task', { signal })
+  const response = await fetch(modelUrl ?? base + 'models/pose_landmarker_lite.task', { signal })
   if (!response.ok || response.headers.get('content-type')?.includes('text/html')) {
     throw new Error('本地姿态模型加载失败，请检查模型文件。')
   }

@@ -1,0 +1,845 @@
+[
+  {
+    "file": "01_侧面直线行走_M01-M08-M10/LJMU-side-bright-walk.mp4",
+    "hash": "ef24effef8ce542dd93bb8f04f3a1a7966f2e7e9f0cfd770690a2404c82993d8",
+    "category": "清晰侧拍",
+    "before": {
+      "M02": {
+        "reading": {
+          "value": 127.05882352941175
+        },
+        "steps": 6,
+        "reason": "B 级技术估计，依据双足分合周期；未确定精确着地时刻。"
+      },
+      "M03": {
+        "reading": null,
+        "reason": "有 3 对相邻候选同侧。左脚 5 个、右脚 6 个候选；可逐帧复核清晰的落脚。",
+        "steps": 10
+      },
+      "M04": {
+        "reading": null,
+        "reason": "有 3 对相邻候选同侧。左脚 5 个、右脚 6 个候选；可逐帧复核清晰的落脚。",
+        "steps": 10
+      },
+      "M05": {
+        "reading": null,
+        "reason": "有 3 对相邻候选同侧。左脚 5 个、右脚 6 个候选；可逐帧复核清晰的落脚。",
+        "steps": 10
+      }
+    },
+    "readings": {
+      "M02": {
+        "value": 127.05882352941175
+      },
+      "M03": null,
+      "M04": null,
+      "M05": null
+    },
+    "unknown": 8,
+    "candidates": 11,
+    "grade": "C",
+    "reason": "第 21 帧：双侧运动链疑似交换。请逐帧核实侧别与接触。",
+    "requiresReview": true,
+    "comparison": {
+      "oldCandidates": {
+        "tp": 5,
+        "fp": 3,
+        "fn": 0,
+        "precision": 0.625,
+        "recall": 1,
+        "f1": 0.7692307692307693,
+        "sideAccuracy": 0.8,
+        "maeMs": 53.33333333333335,
+        "complete": false
+      },
+      "newCandidates": {
+        "tp": 5,
+        "fp": 3,
+        "fn": 0,
+        "precision": 0.625,
+        "recall": 1,
+        "f1": 0.7692307692307693,
+        "sideAccuracy": 0.2,
+        "maeMs": 53.33333333333335,
+        "complete": false
+      },
+      "oldAccepted": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 5,
+        "precision": null,
+        "recall": 0,
+        "f1": 0,
+        "sideAccuracy": null,
+        "maeMs": null,
+        "complete": false
+      },
+      "newAccepted": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 5,
+        "precision": null,
+        "recall": 0,
+        "f1": 0,
+        "sideAccuracy": null,
+        "maeMs": null,
+        "complete": false
+      }
+    }
+  },
+  {
+    "file": "01_侧面直线行走_M01-M08-M10/LJMU-side-left-walk.mp4",
+    "hash": "55fb697930e64facb33227bf1384d2b2914a6a23084061a4dfd251fe22bca651",
+    "category": "清晰侧拍",
+    "before": {
+      "M02": {
+        "reading": {
+          "value": 127.27272727272727
+        },
+        "steps": 7,
+        "reason": "B 级技术估计，依据双足分合周期；未确定精确着地时刻。"
+      },
+      "M03": {
+        "reading": null,
+        "reason": "有 1 对相邻候选同侧。左脚 6 个、右脚 7 个候选；可逐帧复核清晰的落脚。",
+        "steps": 12
+      },
+      "M04": {
+        "reading": null,
+        "reason": "有 1 对相邻候选同侧。左脚 6 个、右脚 7 个候选；可逐帧复核清晰的落脚。",
+        "steps": 12
+      },
+      "M05": {
+        "reading": null,
+        "reason": "有 1 对相邻候选同侧。左脚 6 个、右脚 7 个候选；可逐帧复核清晰的落脚。",
+        "steps": 12
+      }
+    },
+    "readings": {
+      "M02": {
+        "value": 127.27272727272727
+      },
+      "M03": null,
+      "M04": null,
+      "M05": null
+    },
+    "unknown": 8,
+    "candidates": 13,
+    "grade": "C",
+    "reason": "第 10 帧：双侧运动链疑似交换。请逐帧核实侧别与接触。",
+    "requiresReview": true,
+    "comparison": null
+  },
+  {
+    "file": "01_侧面直线行走_M01-M08-M10/LJMU-side-walk.mp4",
+    "hash": "7dbd7579a8bf6a4ae668cfbcef440ab01fc23ace3a14958edf4ab39c57383589",
+    "category": "暗侧拍",
+    "before": {
+      "M02": {
+        "reading": null,
+        "reason": "相邻帧足相对髋的位置突变超过 0.28 腿长。左脚 3 个、右脚 2 个候选；可逐帧复核清晰的落脚。",
+        "steps": 4
+      },
+      "M03": {
+        "reading": null,
+        "reason": "相邻帧足相对髋的位置突变超过 0.28 腿长。左脚 3 个、右脚 2 个候选；可逐帧复核清晰的落脚。",
+        "steps": 4
+      },
+      "M04": {
+        "reading": null,
+        "reason": "相邻帧足相对髋的位置突变超过 0.28 腿长。左脚 3 个、右脚 2 个候选；可逐帧复核清晰的落脚。",
+        "steps": 4
+      },
+      "M05": {
+        "reading": null,
+        "reason": "相邻帧足相对髋的位置突变超过 0.28 腿长。左脚 3 个、右脚 2 个候选；可逐帧复核清晰的落脚。",
+        "steps": 4
+      }
+    },
+    "readings": {
+      "M02": null,
+      "M03": null,
+      "M04": null,
+      "M05": null
+    },
+    "unknown": 3,
+    "candidates": 5,
+    "grade": "C",
+    "reason": "第 34 帧：同侧运动链跳变。请逐帧核实侧别与接触。",
+    "requiresReview": true,
+    "comparison": null
+  },
+  {
+    "file": "01_侧面直线行走_M01-M08-M10/side-crop.mp4",
+    "hash": "dca5da8ff21486eb89f26ebb1341f659e9feb3b27be45e7f7754805057cc5314",
+    "category": "远景或重叠步行",
+    "before": {
+      "M02": {
+        "reading": null,
+        "reason": "侧面移动方向无法确认：unknown"
+      },
+      "M03": {
+        "reading": null,
+        "reason": "侧面移动方向无法确认：unknown"
+      },
+      "M04": {
+        "reading": null,
+        "reason": "侧面移动方向无法确认：unknown"
+      },
+      "M05": {
+        "reading": null,
+        "reason": "侧面移动方向无法确认：unknown"
+      }
+    },
+    "readings": {
+      "M02": null,
+      "M03": null,
+      "M04": null,
+      "M05": null
+    },
+    "unknown": 0,
+    "candidates": 0,
+    "grade": "C",
+    "reason": "选区没有可核实的侧面直线前进；请检查机位、移动方向与区间长度。",
+    "requiresReview": true,
+    "comparison": {
+      "oldCandidates": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 5,
+        "precision": null,
+        "recall": 0,
+        "f1": 0,
+        "sideAccuracy": null,
+        "maeMs": null,
+        "complete": false
+      },
+      "newCandidates": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 5,
+        "precision": null,
+        "recall": 0,
+        "f1": 0,
+        "sideAccuracy": null,
+        "maeMs": null,
+        "complete": false
+      },
+      "oldAccepted": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 5,
+        "precision": null,
+        "recall": 0,
+        "f1": 0,
+        "sideAccuracy": null,
+        "maeMs": null,
+        "complete": false
+      },
+      "newAccepted": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 5,
+        "precision": null,
+        "recall": 0,
+        "f1": 0,
+        "sideAccuracy": null,
+        "maeMs": null,
+        "complete": false
+      }
+    }
+  },
+  {
+    "file": "02_正面直线行走_M09/LJMU-front-walk.mp4",
+    "hash": "ba9306c07916ee4f5f97d3ddbd233ac8464b397eddfa668747a8db4a57580a9a",
+    "category": "正面步行",
+    "before": {
+      "M02": {
+        "reading": null,
+        "reason": "侧面移动方向无法确认：toward"
+      },
+      "M03": {
+        "reading": null,
+        "reason": "侧面移动方向无法确认：toward"
+      },
+      "M04": {
+        "reading": null,
+        "reason": "侧面移动方向无法确认：toward"
+      },
+      "M05": {
+        "reading": null,
+        "reason": "侧面移动方向无法确认：toward"
+      }
+    },
+    "readings": {
+      "M02": null,
+      "M03": null,
+      "M04": null,
+      "M05": null
+    },
+    "unknown": 0,
+    "candidates": 0,
+    "grade": "C",
+    "reason": "视频首尾的可见躯干尺度比为 1.93，无法核实固定侧面机位。请选用平行于镜头的侧面直走片段。",
+    "requiresReview": true,
+    "comparison": null
+  },
+  {
+    "file": "03_双上肢触及_M11-M15-M16/bilateral-arms-front-upper-view.mp4",
+    "hash": "a57e147fc5fa2f3541569d339ca1e580e42f224e31abd59572f142db2c2cfa05",
+    "category": "其他动作或协议对照",
+    "before": {
+      "M02": {
+        "reading": null,
+        "reason": "侧面移动方向无法确认：unknown"
+      },
+      "M03": {
+        "reading": null,
+        "reason": "侧面移动方向无法确认：unknown"
+      },
+      "M04": {
+        "reading": null,
+        "reason": "侧面移动方向无法确认：unknown"
+      },
+      "M05": {
+        "reading": null,
+        "reason": "侧面移动方向无法确认：unknown"
+      }
+    },
+    "readings": {
+      "M02": null,
+      "M03": null,
+      "M04": null,
+      "M05": null
+    },
+    "unknown": 0,
+    "candidates": 0,
+    "grade": "C",
+    "reason": "选区没有可核实的侧面直线前进；请检查机位、移动方向与区间长度。",
+    "requiresReview": true,
+    "comparison": null
+  },
+  {
+    "file": "04_静态站立_M12-M13/standing.mp4",
+    "hash": "a0a37773e745de1d5cbf2f3d628acd9adeff414653e40321a5e2adddc2be2e40",
+    "category": "静态站立",
+    "before": {
+      "M02": {
+        "reading": null,
+        "reason": "侧面移动方向无法确认：unknown"
+      },
+      "M03": {
+        "reading": null,
+        "reason": "侧面移动方向无法确认：unknown"
+      },
+      "M04": {
+        "reading": null,
+        "reason": "侧面移动方向无法确认：unknown"
+      },
+      "M05": {
+        "reading": null,
+        "reason": "侧面移动方向无法确认：unknown"
+      }
+    },
+    "readings": {
+      "M02": null,
+      "M03": null,
+      "M04": null,
+      "M05": null
+    },
+    "unknown": 0,
+    "candidates": 0,
+    "grade": "C",
+    "reason": "选区没有可核实的侧面直线前进；请检查机位、移动方向与区间长度。",
+    "requiresReview": true,
+    "comparison": null
+  },
+  {
+    "file": "05_坐位前伸_M14/seated-arms-object-side.mp4",
+    "hash": "3513e446938c210c346ed69e9744a70bfd0e1b110baa66409a13127656adbc95",
+    "category": "其他动作或协议对照",
+    "before": {
+      "M02": {
+        "reading": null,
+        "reason": "侧面移动方向无法确认：toward"
+      },
+      "M03": {
+        "reading": null,
+        "reason": "侧面移动方向无法确认：toward"
+      },
+      "M04": {
+        "reading": null,
+        "reason": "侧面移动方向无法确认：toward"
+      },
+      "M05": {
+        "reading": null,
+        "reason": "侧面移动方向无法确认：toward"
+      }
+    },
+    "readings": {
+      "M02": null,
+      "M03": null,
+      "M04": null,
+      "M05": null
+    },
+    "unknown": 0,
+    "candidates": 0,
+    "grade": "C",
+    "reason": "视频首尾的可见躯干尺度比为 1.77，无法核实固定侧面机位。请选用平行于镜头的侧面直走片段。",
+    "requiresReview": true,
+    "comparison": null
+  },
+  {
+    "file": "06_TUG功能移动_M17-M18/UDDGait-TUG-dualtask-excerpt.mp4",
+    "hash": "4d1780e4ed7ffb0957d78b62cc5646a1182c2b9de13079d850bd20c4d7277055",
+    "category": "其他动作或协议对照",
+    "before": {
+      "M02": {
+        "reading": null,
+        "reason": "侧面移动方向无法确认：toward"
+      },
+      "M03": {
+        "reading": null,
+        "reason": "侧面移动方向无法确认：toward"
+      },
+      "M04": {
+        "reading": null,
+        "reason": "侧面移动方向无法确认：toward"
+      },
+      "M05": {
+        "reading": null,
+        "reason": "侧面移动方向无法确认：toward"
+      }
+    },
+    "readings": {
+      "M02": null,
+      "M03": null,
+      "M04": null,
+      "M05": null
+    },
+    "unknown": 0,
+    "candidates": 0,
+    "grade": "C",
+    "reason": "视频首尾的可见躯干尺度比为 1.53，无法核实固定侧面机位。请选用平行于镜头的侧面直走片段。",
+    "requiresReview": true,
+    "comparison": null
+  },
+  {
+    "file": "07_绕障碍物行走_M19/cone-weave-fast.mp4",
+    "hash": "095dcdf3c7d178c5e29be4f1a46d19e0b4a9588ca3e142f983885a8935e53458",
+    "category": "其他动作或协议对照",
+    "before": {
+      "M02": {
+        "reading": null,
+        "reason": "侧面移动方向无法确认：toward"
+      },
+      "M03": {
+        "reading": null,
+        "reason": "侧面移动方向无法确认：toward"
+      },
+      "M04": {
+        "reading": null,
+        "reason": "侧面移动方向无法确认：toward"
+      },
+      "M05": {
+        "reading": null,
+        "reason": "侧面移动方向无法确认：toward"
+      }
+    },
+    "readings": {
+      "M02": null,
+      "M03": null,
+      "M04": null,
+      "M05": null
+    },
+    "unknown": 0,
+    "candidates": 0,
+    "grade": "C",
+    "reason": "视频首尾的可见躯干尺度比为 1.97，无法核实固定侧面机位。请选用平行于镜头的侧面直走片段。",
+    "requiresReview": true,
+    "comparison": null
+  },
+  {
+    "file": "08_红绿灯反应_M20/LED-physical-button-protocol-negative.mp4",
+    "hash": "dcac439cb7d05eee661fdf5fd0b6bd789826c3c75e9355a58a0fdfe10cf6134b",
+    "category": "其他动作或协议对照",
+    "before": {
+      "M02": {
+        "reading": null,
+        "reason": "侧面移动方向无法确认：toward"
+      },
+      "M03": {
+        "reading": null,
+        "reason": "侧面移动方向无法确认：toward"
+      },
+      "M04": {
+        "reading": null,
+        "reason": "侧面移动方向无法确认：toward"
+      },
+      "M05": {
+        "reading": null,
+        "reason": "侧面移动方向无法确认：toward"
+      }
+    },
+    "readings": {
+      "M02": null,
+      "M03": null,
+      "M04": null,
+      "M05": null
+    },
+    "unknown": 0,
+    "candidates": 0,
+    "grade": "C",
+    "reason": "视频首尾的可见躯干尺度比为 5.40，无法核实固定侧面机位。请选用平行于镜头的侧面直走片段。",
+    "requiresReview": true,
+    "comparison": null
+  },
+  {
+    "file": "99_异常视频测试样本/exit-or-distance.mp4",
+    "hash": "0d7bf0668d55308192ea20c5f69d64a87db0f755dd849312c69a85a87885a1c5",
+    "category": "其他动作或协议对照",
+    "before": {
+      "M02": {
+        "reading": null,
+        "reason": "相邻帧足相对髋的位置突变超过 0.28 腿长。左脚 2 个、右脚 2 个候选；可逐帧复核清晰的落脚。",
+        "steps": 3
+      },
+      "M03": {
+        "reading": null,
+        "reason": "相邻帧足相对髋的位置突变超过 0.28 腿长。左脚 2 个、右脚 2 个候选；可逐帧复核清晰的落脚。",
+        "steps": 3
+      },
+      "M04": {
+        "reading": null,
+        "reason": "相邻帧足相对髋的位置突变超过 0.28 腿长。左脚 2 个、右脚 2 个候选；可逐帧复核清晰的落脚。",
+        "steps": 3
+      },
+      "M05": {
+        "reading": null,
+        "reason": "相邻帧足相对髋的位置突变超过 0.28 腿长。左脚 2 个、右脚 2 个候选；可逐帧复核清晰的落脚。",
+        "steps": 3
+      }
+    },
+    "readings": {
+      "M02": null,
+      "M03": null,
+      "M04": null,
+      "M05": null
+    },
+    "unknown": 0,
+    "candidates": 4,
+    "grade": "C",
+    "reason": "相邻帧足相对髋的位置突变超过 0.28 腿长。左脚 2 个、右脚 2 个候选；可逐帧复核清晰的落脚。",
+    "requiresReview": true,
+    "comparison": null
+  },
+  {
+    "file": "99_异常视频测试样本/fitnessscape-squat.webm",
+    "hash": "2440985661c3533a4ce78472b0f4577dbdf023aff3f8f9a225bbb5ff8071b1e9",
+    "category": "其他动作或协议对照",
+    "before": {
+      "M02": {
+        "reading": null,
+        "reason": "侧面移动方向无法确认：unknown"
+      },
+      "M03": {
+        "reading": null,
+        "reason": "侧面移动方向无法确认：unknown"
+      },
+      "M04": {
+        "reading": null,
+        "reason": "侧面移动方向无法确认：unknown"
+      },
+      "M05": {
+        "reading": null,
+        "reason": "侧面移动方向无法确认：unknown"
+      }
+    },
+    "readings": {
+      "M02": null,
+      "M03": null,
+      "M04": null,
+      "M05": null
+    },
+    "unknown": 0,
+    "candidates": 0,
+    "grade": "C",
+    "reason": "选区没有可核实的侧面直线前进；请检查机位、移动方向与区间长度。",
+    "requiresReview": true,
+    "comparison": null
+  },
+  {
+    "file": "99_异常视频测试样本/front-loop.y4m",
+    "hash": "bafa032f8b193b6e2daf458c6fea63fcb8bc9c3cd0d0c3804bd77763d0fe555a",
+    "error": "Error: 无法解码有效视频画面。请在设备上转换为 MP4（H.264）或 WebM（VP8 / VP9）后重试。"
+  },
+  {
+    "file": "99_异常视频测试样本/front.mp4",
+    "hash": "83268bd0ff6f6818aea993a7769f04337fd1883e9c6654cb18f2fd13c833c23e",
+    "category": "其他动作或协议对照",
+    "before": {
+      "M02": {
+        "reading": null,
+        "reason": "侧面移动方向无法确认：unknown"
+      },
+      "M03": {
+        "reading": null,
+        "reason": "侧面移动方向无法确认：unknown"
+      },
+      "M04": {
+        "reading": null,
+        "reason": "侧面移动方向无法确认：unknown"
+      },
+      "M05": {
+        "reading": null,
+        "reason": "侧面移动方向无法确认：unknown"
+      }
+    },
+    "readings": {
+      "M02": null,
+      "M03": null,
+      "M04": null,
+      "M05": null
+    },
+    "unknown": 0,
+    "candidates": 0,
+    "grade": "C",
+    "reason": "选区没有可核实的侧面直线前进；请检查机位、移动方向与区间长度。",
+    "requiresReview": true,
+    "comparison": null
+  },
+  {
+    "file": "99_异常视频测试样本/invalid-91s.mp4",
+    "hash": "340dc59a1032a84f5de777da7addb3a0ab5c969ada729658ffce32cb4630b45d",
+    "error": "Error: 视频超过 90 秒或 6000 帧上限，请重新录制较短的完整试次。"
+  },
+  {
+    "file": "99_异常视频测试样本/invalid-audio-only.mp4",
+    "hash": "b1569fb0ae15a83df4bc62bcb28d76642bc21f11e4960dd9156bfd810f6f6929",
+    "error": "Error: 无法解码有效视频画面。请在设备上转换为 MP4（H.264）或 WebM（VP8 / VP9）后重试。"
+  },
+  {
+    "file": "99_异常视频测试样本/invalid-too-wide.mp4",
+    "hash": "8c85a9ec559675f3da6a8f4926525ddefbe76851ad7f36e7ca164f0744b66298",
+    "error": "Error: 视频分辨率过高，请转换为 1080p 后重试。"
+  },
+  {
+    "file": "99_异常视频测试样本/LJMU-oblique-45deg.mp4",
+    "hash": "9e21e75d68f70ec9346580f2fbf2eb73a5e32ff149e6e91c20ba74ea6781b2cc",
+    "category": "斜拍",
+    "before": {
+      "M02": {
+        "reading": null,
+        "reason": "视频首尾的可见躯干尺度比为 0.55，无法核实固定侧面机位。请选用平行于镜头的侧面直走片段。",
+        "steps": 0
+      },
+      "M03": {
+        "reading": null,
+        "reason": "视频首尾的可见躯干尺度比为 0.55，无法核实固定侧面机位。请选用平行于镜头的侧面直走片段。",
+        "steps": 0
+      },
+      "M04": {
+        "reading": null,
+        "reason": "视频首尾的可见躯干尺度比为 0.55，无法核实固定侧面机位。请选用平行于镜头的侧面直走片段。",
+        "steps": 0
+      },
+      "M05": {
+        "reading": null,
+        "reason": "视频首尾的可见躯干尺度比为 0.55，无法核实固定侧面机位。请选用平行于镜头的侧面直走片段。",
+        "steps": 0
+      }
+    },
+    "readings": {
+      "M02": null,
+      "M03": null,
+      "M04": null,
+      "M05": null
+    },
+    "unknown": 0,
+    "candidates": 0,
+    "grade": "C",
+    "reason": "视频首尾的可见躯干尺度比为 0.55，无法核实固定侧面机位。请选用平行于镜头的侧面直走片段。",
+    "requiresReview": true,
+    "comparison": null
+  },
+  {
+    "file": "99_异常视频测试样本/msrmesa-fitwalk.webm",
+    "hash": "b847e6335e273fbcac93f6781ab6b6f9e62f798aad1637d53e1e75adbe480acf",
+    "error": "Error: 视频超过 90 秒或 6000 帧上限，请重新录制较短的完整试次。"
+  },
+  {
+    "file": "99_异常视频测试样本/occlusion-crop.mp4",
+    "hash": "342e737d9f98b16279e2e2fa8d33d1fe9c5ea08ca1bcb6cf9af0ce93efeaf76f",
+    "category": "其他动作或协议对照",
+    "before": {
+      "M02": {
+        "reading": null,
+        "reason": "侧面移动方向无法确认：unknown"
+      },
+      "M03": {
+        "reading": null,
+        "reason": "侧面移动方向无法确认：unknown"
+      },
+      "M04": {
+        "reading": null,
+        "reason": "侧面移动方向无法确认：unknown"
+      },
+      "M05": {
+        "reading": null,
+        "reason": "侧面移动方向无法确认：unknown"
+      }
+    },
+    "readings": {
+      "M02": null,
+      "M03": null,
+      "M04": null,
+      "M05": null
+    },
+    "unknown": 0,
+    "candidates": 0,
+    "grade": "C",
+    "reason": "选区没有可核实的侧面直线前进；请检查机位、移动方向与区间长度。",
+    "requiresReview": true,
+    "comparison": null
+  },
+  {
+    "file": "99_异常视频测试样本/side-full.mp4",
+    "hash": "3b4544f9d823349685656b527dae3089bb0e40a2083e28bbc81d03785e615609",
+    "category": "其他动作或协议对照",
+    "before": {
+      "M02": {
+        "reading": null,
+        "reason": "侧面移动方向无法确认：unknown"
+      },
+      "M03": {
+        "reading": null,
+        "reason": "侧面移动方向无法确认：unknown"
+      },
+      "M04": {
+        "reading": null,
+        "reason": "侧面移动方向无法确认：unknown"
+      },
+      "M05": {
+        "reading": null,
+        "reason": "侧面移动方向无法确认：unknown"
+      }
+    },
+    "readings": {
+      "M02": null,
+      "M03": null,
+      "M04": null,
+      "M05": null
+    },
+    "unknown": 0,
+    "candidates": 0,
+    "grade": "C",
+    "reason": "选区没有可核实的侧面直线前进；请检查机位、移动方向与区间长度。",
+    "requiresReview": true,
+    "comparison": null
+  },
+  {
+    "file": "99_异常视频测试样本/side-walk.mp4",
+    "hash": "0849db16381a2891fc7def317f30fca2a9fb4730a43853f0b5a7fd885e581941",
+    "category": "远景或重叠步行",
+    "before": {
+      "M02": {
+        "reading": null,
+        "reason": "侧面移动方向无法确认：unknown"
+      },
+      "M03": {
+        "reading": null,
+        "reason": "侧面移动方向无法确认：unknown"
+      },
+      "M04": {
+        "reading": null,
+        "reason": "侧面移动方向无法确认：unknown"
+      },
+      "M05": {
+        "reading": null,
+        "reason": "侧面移动方向无法确认：unknown"
+      }
+    },
+    "readings": {
+      "M02": null,
+      "M03": null,
+      "M04": null,
+      "M05": null
+    },
+    "unknown": 0,
+    "candidates": 0,
+    "grade": "C",
+    "reason": "选区没有可核实的侧面直线前进；请检查机位、移动方向与区间长度。",
+    "requiresReview": true,
+    "comparison": null
+  },
+  {
+    "file": "99_异常视频测试样本/skhulile-lunge.webm",
+    "hash": "64772ac1092fbd0788d0b4bd07ddc196b3d614ca26e3a0f59eb2e1cdfbe8a7e9",
+    "category": "其他动作或协议对照",
+    "before": {
+      "M02": {
+        "reading": null,
+        "reason": "侧面移动方向无法确认：unknown"
+      },
+      "M03": {
+        "reading": null,
+        "reason": "侧面移动方向无法确认：unknown"
+      },
+      "M04": {
+        "reading": null,
+        "reason": "侧面移动方向无法确认：unknown"
+      },
+      "M05": {
+        "reading": null,
+        "reason": "侧面移动方向无法确认：unknown"
+      }
+    },
+    "readings": {
+      "M02": null,
+      "M03": null,
+      "M04": null,
+      "M05": null
+    },
+    "unknown": 0,
+    "candidates": 0,
+    "grade": "C",
+    "reason": "选区没有可核实的侧面直线前进；请检查机位、移动方向与区间长度。",
+    "requiresReview": true,
+    "comparison": null
+  },
+  {
+    "file": "99_异常视频测试样本/taco-fleur-jacks.webm",
+    "hash": "1c8370a29c52b5b1538f03f8c63be6cdc9333dea3cbd77cc8f2af0dbe496d5b4",
+    "category": "其他动作或协议对照",
+    "before": {
+      "M02": {
+        "reading": null,
+        "reason": "侧面移动方向无法确认：away"
+      },
+      "M03": {
+        "reading": null,
+        "reason": "侧面移动方向无法确认：away"
+      },
+      "M04": {
+        "reading": null,
+        "reason": "侧面移动方向无法确认：away"
+      },
+      "M05": {
+        "reading": null,
+        "reason": "侧面移动方向无法确认：away"
+      }
+    },
+    "readings": {
+      "M02": null,
+      "M03": null,
+      "M04": null,
+      "M05": null
+    },
+    "unknown": 0,
+    "candidates": 0,
+    "grade": "C",
+    "reason": "视频首尾的可见躯干尺度比为 0.47，无法核实固定侧面机位。请选用平行于镜头的侧面直走片段。",
+    "requiresReview": true,
+    "comparison": null
+  }
+]

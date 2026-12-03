@@ -1,0 +1,112 @@
+[
+  {
+    "video": "ef24effef8ce542dd93bb8f04f3a1a7966f2e7e9f0cfd770690a2404c82993d8",
+    "frame": 7,
+    "pts": 0.2,
+    "side": "right",
+    "event": "initial_contact",
+    "occlusion": "未独立复核",
+    "annotator": "8.4 单人图像复核",
+    "dispute": "未双评；仅标注区间",
+    "independent": false
+  },
+  {
+    "video": "ef24effef8ce542dd93bb8f04f3a1a7966f2e7e9f0cfd770690a2404c82993d8",
+    "frame": 21,
+    "pts": 0.6666666666666666,
+    "side": "left",
+    "event": "initial_contact",
+    "occlusion": "未独立复核",
+    "annotator": "8.4 单人图像复核",
+    "dispute": "未双评；仅标注区间",
+    "independent": false
+  },
+  {
+    "video": "ef24effef8ce542dd93bb8f04f3a1a7966f2e7e9f0cfd770690a2404c82993d8",
+    "frame": 36,
+    "pts": 1.1666666666666667,
+    "side": "right",
+    "event": "initial_contact",
+    "occlusion": "未独立复核",
+    "annotator": "8.4 单人图像复核",
+    "dispute": "未双评；仅标注区间",
+    "independent": false
+  },
+  {
+    "video": "ef24effef8ce542dd93bb8f04f3a1a7966f2e7e9f0cfd770690a2404c82993d8",
+    "frame": 50,
+    "pts": 1.6333333333333333,
+    "side": "left",
+    "event": "initial_contact",
+    "occlusion": "未独立复核",
+    "annotator": "8.4 单人图像复核",
+    "dispute": "未双评；仅标注区间",
+    "independent": false
+  },
+  {
+    "video": "ef24effef8ce542dd93bb8f04f3a1a7966f2e7e9f0cfd770690a2404c82993d8",
+    "frame": 64,
+    "pts": 2.1,
+    "side": "right",
+    "event": "initial_contact",
+    "occlusion": "未独立复核",
+    "annotator": "8.4 单人图像复核",
+    "dispute": "未双评；仅标注区间",
+    "independent": false
+  },
+  {
+    "video": "dca5da8ff21486eb89f26ebb1341f659e9feb3b27be45e7f7754805057cc5314",
+    "frame": 5,
+    "pts": 0.1334668001334668,
+    "side": "right",
+    "event": "initial_contact",
+    "occlusion": "未独立复核",
+    "annotator": "stage833-contact-reference",
+    "dispute": "未双评；仅标注区间",
+    "independent": false
+  },
+  {
+    "video": "dca5da8ff21486eb89f26ebb1341f659e9feb3b27be45e7f7754805057cc5314",
+    "frame": 19,
+    "pts": 0.6006006006006006,
+    "side": "left",
+    "event": "initial_contact",
+    "occlusion": "未独立复核",
+    "annotator": "stage833-contact-reference",
+    "dispute": "未双评；仅标注区间",
+    "independent": false
+  },
+  {
+    "video": "dca5da8ff21486eb89f26ebb1341f659e9feb3b27be45e7f7754805057cc5314",
+    "frame": 32,
+    "pts": 1.0343677010343677,
+    "side": "right",
+    "event": "initial_contact",
+    "occlusion": "未独立复核",
+    "annotator": "stage833-contact-reference",
+    "dispute": "未双评；仅标注区间",
+    "independent": false
+  },
+  {
+    "video": "dca5da8ff21486eb89f26ebb1341f659e9feb3b27be45e7f7754805057cc5314",
+    "frame": 46,
+    "pts": 1.5015015015015014,
+    "side": "left",
+    "event": "initial_contact",
+    "occlusion": "未独立复核",
+    "annotator": "stage833-contact-reference",
+    "dispute": "未双评；仅标注区间",
+    "independent": false
+  },
+  {
+    "video": "dca5da8ff21486eb89f26ebb1341f659e9feb3b27be45e7f7754805057cc5314",
+    "frame": 60,
+    "pts": 1.9686353019686353,
+    "side": "right",
+    "event": "initial_contact",
+    "occlusion": "未独立复核",
+    "annotator": "stage833-contact-reference",
+    "dispute": "未双评；仅标注区间",
+    "independent": false
+  }
+]

@@ -63,7 +63,14 @@ export function recommendWindow(a:VideoAnalysis) {
   }
   return {start:frames[bestStart].time,end:frames[bestEnd>bestStart?bestEnd:frames.length-1].time}
 }
-export function periodicContacts(a:VideoAnalysis,first:number,last:number,dir:1|-1,base:GaitEvidence):GaitEvidence {
+export type CandidateTrace = {stage:string;decision:string;frame?:number;time?:number;side?:string;values?:number[]}
+export function depthScaleRatio(frames:AnalyzedFrame[]) {
+  const sizes=frames.filter(present).map(torso).flatMap(p=>p&&p.size>0?[p.size]:[])
+  if(sizes.length<8)return null
+  const n=Math.max(3,Math.floor(sizes.length*.15))
+  return median(sizes.slice(-n))/median(sizes.slice(0,n))
+}
+export function periodicContacts(a:VideoAnalysis,first:number,last:number,dir:1|-1,base:GaitEvidence,trace?:CandidateTrace[]):GaitEvidence {
   const frames=a.frames.slice(first,last+1),dt=1/base.fps
   const tracks=[0,1].map(side=>frames.map(f=>sample(f,side,a,dir)))
   const events:FootContact[]=[]
@@ -94,12 +101,16 @@ export function periodicContacts(a:VideoAnalysis,first:number,last:number,dir:1|
       while(l>0 && frames[i].time-frames[l-1].time<=.40 && smooth[l-1]!==null)l--
       while(r+1<frames.length && frames[r+1].time-frames[i].time<=.40 && smooth[r+1]!==null)r++
       const before=smooth.slice(l,i+1) as number[],after=smooth.slice(i,r+1) as number[]
-      if(peak-Math.min(...before)<.10||peak-Math.min(...after)<.10)continue
+      const rise=peak-Math.min(...before),fall=peak-Math.min(...after)
+      const log=(decision:string,...values:number[])=>trace?.push({stage:'足部前摆峰',decision,side:side===0?'left':'right',frame:first+i+1,time:frames[i].time,values})
+      if(rise<.10||fall<.10){log('双边突出度不足 0.10 腿长',rise,fall);continue}
       const feet=raw.slice(l,r+1).filter(p=>p!==null)
       const floor=median(feet.map(p=>p.foot.y))
-      if((floor-s.foot.y)*a.metadata.height/s.scale>.10)continue
-      if(candidates.length && frames[i].time-candidates.at(-1)!.timestamp<.36)continue
-      candidates.push({eventId:'peak-'+side+'-'+(first+i+1),side:side===0?'left':'right',eventType:'initial_contact',
+      const elevation=(floor-s.foot.y)*a.metadata.height/s.scale
+      if(elevation>.10){log('高于局部足部参考 0.10 腿长',elevation);continue}
+      if(candidates.length && frames[i].time-candidates.at(-1)!.timestamp<.36){log('同侧候选间隔小于 0.36 秒');continue}
+      log('进入序列复核',rise,fall,elevation)
+      candidates.push({eventId:'peak-'+side+'-'+(first+i+1),side:side===0?'left':'right',eventType:'excursion_peak',
         confidence:'B',timestamp:frames[i].time,sourceFrame:first+i+1,x:s.foot.x,y:s.foot.y})
     }
     events.push(...candidates)
@@ -124,5 +135,7 @@ export function periodicContacts(a:VideoAnalysis,first:number,last:number,dir:1|
       return {...diagnostics,events:xs,grade:'B',path:'stride',reason:'仅用同侧连续周期估算步频，未观察到的对侧落脚不计数。'}
     }
   }
-  return {...diagnostics,grade:'C',reason:'足部前摆与减速证据未形成连续交替，或同侧完整周期不足。请核对脚部遮挡及取景。'}
+  const repeats=events.filter((e,i)=>i>0&&events[i-1].side===e.side).length
+  const reason=events.length<3?'可复核前摆峰不足 3 个':repeats?'有 '+repeats+' 对相邻候选同侧':!stableIdentity?'相邻帧足相对髋的位置突变超过 0.28 腿长':gapsBySide.some((_,s)=>spansGap(events,s))?'候选之间存在未观测足部区间':'候选间隔未通过连续性检查'
+  return {...diagnostics,grade:'C',reason:reason+'。左脚 '+series('left').length+' 个、右脚 '+series('right').length+' 个候选；可逐帧复核清晰的落脚。'}
 }

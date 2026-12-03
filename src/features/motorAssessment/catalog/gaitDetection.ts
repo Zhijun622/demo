@@ -3,18 +3,20 @@ import type { VideoAnalysis } from '../videoAnalysis/videoPoseAnalyzer'
 import { jointVisible, type AnalyzedFrame } from '../videoAnalysis/videoQualityChecker'
 
 import { separationRhythm } from './walkingRhythm'
-import { periodicContacts, walkingDirection } from './walkingTracks'
+import { depthScaleRatio, periodicContacts, walkingDirection, type CandidateTrace } from './walkingTracks'
 
-export const gaitProtocol = 'gait-auto.2'
+import {identityIssue} from './footIdentity'
+export const gaitProtocol = 'gait-auto.3'
 export function isAutoGait(id: Id): id is 'M02'|'M03'|'M04'|'M05' {
   return id==='M02'||id==='M03'||id==='M04'||id==='M05'
 }
 export interface FootContact {
-  eventId:string; side:'left'|'right'; eventType:'initial_contact'; timestamp:number; sourceFrame:number
+  eventId:string; side:'left'|'right'; eventType:'initial_contact'|'excursion_peak'; timestamp:number; sourceFrame:number
+  identity?:'known'|'UNKNOWN'; issue?:string; verified?:boolean; minLandmarkQuality?:number
   confidence:'A'|'B'; x:number; y:number
 }
 export interface GaitEvidence {
-  events:FootContact[]; grade:'A'|'B'|'C'; reason:string; coverage:number; fps:number; path?:'contact'|'alternating'|'stride'; filled?:number; compensated?:{side:string;time:number}[]; sideCoverage?:number[]; rhythm?:ReturnType<typeof separationRhythm>
+  events:FootContact[]; grade:'A'|'B'|'C'; reason:string; coverage:number; fps:number; path?:'contact'|'alternating'|'stride'|'reviewed'; viewConflict?:boolean; filled?:number; compensated?:{side:string;time:number}[]; sideCoverage?:number[]; rhythm?:ReturnType<typeof separationRhythm>
 }
 const mean = (values:number[]) => values.reduce((sum,x)=>sum+x,0)/values.length
 const quantile = (values:number[],q:number) => [...values].sort((a,b)=>a-b)[Math.floor((values.length-1)*q)]
@@ -30,7 +32,7 @@ function foot(frame:AnalyzedFrame, side:number, width:number, height:number) {
   return { x:(heel.x+toe.x)*width/2,y:contact.y*height, ankle:ankle.y*height, hip:hip.x*width,length,
     marker:contact, quality:Math.min(...[hip,knee,ankle,heel,toe].map(x=>Math.min(x.visibility,x.presence??1))) }
 }
-function strictContacts(analysis:VideoAnalysis,start:number,end:number,direction:1|-1):GaitEvidence {
+function strictContacts(analysis:VideoAnalysis,start:number,end:number,direction:1|-1,trace?:CandidateTrace[]):GaitEvidence {
   const first=analysis.frames.findIndex(frame=>frame.time===start)
   const last=analysis.frames.findIndex(frame=>frame.time===end)
   const frames=first>=0&&last>first?analysis.frames.slice(first,last+1):[]
@@ -79,6 +81,10 @@ function strictContacts(analysis:VideoAnalysis,start:number,end:number,direction
       const near=raised<.035&&raised>-.065
       const slow=Math.abs(speed)<Math.max(.20,pelvisSpeed*.65)
       const next=features[i+1]
+      trace?.push({stage:'摆动后支撑检查',side:sides[side],time:t,frame:first+i+1,
+        decision:!near?'未接近足底参考':!slow?'水平速度未减慢':Math.abs(falling)>=.4?'足底仍在升降':
+          Math.abs(ankleSpeed)>=.75?'踝仍在升降':!next||Math.abs(next.x-current.x)/length>=.035?'缺少后继稳定帧':'等待连续两帧及前摆位置',
+        values:[raised,speed,falling,ankleSpeed]})
       if(near&&slow&&Math.abs(falling)<.4&&Math.abs(ankleSpeed)<.75&&next&&Math.abs(next.x-current.x)/length<.035){
         if(++settled<2)continue
         const index=i-1
@@ -104,8 +110,28 @@ function strictContacts(analysis:VideoAnalysis,start:number,end:number,direction
   return {events,coverage,fps,grade:events.every(x=>x.confidence==='A')?'A':'B',reason:''}
 }
 
-export function detectContacts(a:VideoAnalysis,start:number,end:number,direction:1|-1):GaitEvidence {
-  const result=strictContacts(a,start,end,direction)
+export function detectContacts(a:VideoAnalysis,start:number,end:number,direction:1|-1,trace?:CandidateTrace[]):GaitEvidence {
+  const evidence=detectSequence(a,start,end,direction,trace)
+  const events=evidence.events.map(event=>{
+    const issue=identityIssue(a,event.sourceFrame-1,event.side)
+    const frame=a.frames[event.sourceFrame-1],offset=event.side==='left'?0:1
+    const minLandmarkQuality=Math.min(...[23,25,27,29,31].map(i=>{
+      const point=frame.points[i+offset]
+      return point?Math.min(point.visibility,point.presence??1):0
+    }))
+    return {...event,minLandmarkQuality,identity:issue?'UNKNOWN' as const:'known' as const,issue}
+  })
+  const uncertain=events.find(e=>e.identity==='UNKNOWN')
+  return uncertain?{...evidence,events,grade:'C',reason:'第 '+uncertain.sourceFrame+' 帧：'+uncertain.issue+'。请逐帧核实侧别与接触。'}:{...evidence,events}
+}
+function detectSequence(a:VideoAnalysis,start:number,end:number,direction:1|-1,trace?:CandidateTrace[]):GaitEvidence {
+  const result=strictContacts(a,start,end,direction,trace)
+  trace?.push({stage:'着地与减速',decision:result.reason||'连续着地',values:[result.coverage,result.fps,result.events.length]})
+  const scale=depthScaleRatio(a.frames)
+  // A pronounced change in body scale can coexist with horizontal travel in an oblique recording.
+  // This is a projection warning, not a classification of a person's movement.
+  if(scale!==null && (scale>1.35||scale<1/1.35))return {...result,events:[],grade:'C',viewConflict:true,
+    reason:'视频首尾的可见躯干尺度比为 '+scale.toFixed(2)+'，无法核实固定侧面机位。请选用平行于镜头的侧面直走片段。'}
   if(result.grade!=='C')return {...result,path:'contact'}
   const first=a.frames.findIndex(f=>f.time===start),last=a.frames.findIndex(f=>f.time===end)
   if(first<0||last<=first||result.fps<20-1e-6||a.quality.rejectedTimestamps)return result
@@ -114,8 +140,8 @@ export function detectContacts(a:VideoAnalysis,start:number,end:number,direction
     (i>0&&(f.time<=frames[i-1].time||f.time-frames[i-1].time>.085))))return {...result,reason:'选区跨过无人、剪辑、多人或时间中断。请使用连续行走片段。'}
   const movement=walkingDirection(frames)
   if(movement!==(direction===1?'right':'left'))return {...result,reason:'选区没有可核实的侧面直线前进；请检查机位、移动方向与区间长度。'}
-  const periodic=periodicContacts(a,first,last,direction,result)
-  const rhythm=separationRhythm(frames,a.metadata.width,a.metadata.height,result.fps)
+  const periodic=periodicContacts(a,first,last,direction,result,trace)
+  const rhythm=separationRhythm(frames,a.metadata.width,a.metadata.height,result.fps,trace,first)
   return {...periodic,rhythm}
 }
 
@@ -128,6 +154,7 @@ export function readGait(id:'M02'|'M03'|'M04'|'M05', evidence:GaitEvidence, dist
       reason:'B 级技术估计，依据双足分合周期；未确定精确着地时刻。'}
   }
   if(grade==='C'||events.length<2)return fail(evidence.reason||'连续交替落脚证据不足。')
+  if(evidence.path==='alternating')return fail('前摆峰只能提示复核位置，请逐帧确认首次着地。')
   const intervals=events.slice(1).map((event,i)=>event.timestamp-events[i].timestamp)
   if(evidence.path==='stride'){
     if(id!=='M02'||intervals.length<2||!intervals.every(t=>Number.isFinite(t)&&t>0))return fail('此指标需要双侧交替的真实落脚。同侧周期仅可估计步频。')

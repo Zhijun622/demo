@@ -13,9 +13,11 @@ import {analyzeVideo,type VideoAnalysis} from '../videoAnalysis/videoPoseAnalyze
 import {emptyEvents} from '../videoAnalysis/videoMeasurements'
 import VideoUploadPanel,{type LocalVideo} from './VideoUploadPanel'
 import VideoAnalysisResult from './VideoAnalysisResult'
+import { measuredDistance } from '../catalog/measuredDistance'
 export default function ExtendedVideo({c,profile,cycle,phase,supported,inspectionOnly,validate,onSaved,video,group,choose,selecting,selectionMessage,initialConsent}:{c:Card;profile:string;cycle:string;phase:Phase;supported:boolean;inspectionOnly:boolean;video:LocalVideo|null;group:VideoGroup;choose:(file:File)=>void;
  selecting:boolean;selectionMessage?:string;initialConsent:boolean;validate:(conditions:string,stop:boolean)=>void;onSaved:()=>void}){
  const [a,setA]=useState<VideoAnalysis|null>(null)
+ const [distance,setDistance]=useState('')
  const [busy,setBusy]=useState(false),[msg,message]=useState(''),[marks,mark]=useState<Mark[]>([])
  const audit=useRef<{at:string;action:string;marks:Mark[]}[]>([])
  function revise(next:Mark[],action:string){mark(next);confirm(false);audit.current.push({at:new Date().toISOString(),action,marks:next})}
@@ -31,7 +33,7 @@ export default function ExtendedVideo({c,profile,cycle,phase,supported,inspectio
  const setup={task:'stand_quiet' as const,metric:c.id,nearSide:side?'left' as const:'right' as const,hand:'right' as const,lightPoint:null,buttonPoint:null}
  function release(){op.current?.abort();op.current=null}
  useEffect(()=>()=>release(),[])
- function reset(){release();started.current=null;direction(null);setBusy(false);setA(null);mark([]);audit.current=[];confirm(false);message('')}
+ function reset(){release();started.current=null;direction(null);setDistance('');setBusy(false);setA(null);mark([]);audit.current=[];confirm(false);message('')}
  async function run(){
   if(!video||op.current||selecting)return
   const ctrl=new AbortController();op.current=ctrl;setBusy(true)
@@ -63,6 +65,14 @@ export default function ExtendedVideo({c,profile,cycle,phase,supported,inspectio
  return <section className="motor-video-panel"><h2>{c.name} · {phase}</h2><p>原视频仅在当前页面本地处理。刷新后需重新选择，历史仅保留摘要。</p>
  {msg&&<p role="status">{msg}</p>}{selectionMessage&&<p role="status">{selectionMessage}</p>}
  {consent&&<VideoUploadPanel video={video} group={group} choose={choose} busy={busy||selecting} previewVisible={!a&&!done} setup={setup}/>}
+ {consent&&video&&!done&&c.id==='M03'&&<div className="video-review">
+  <label>请输入所选行走片段对应的实际测量距离（米）。
+   <input aria-label="实测距离（米）" inputMode="decimal" value={distance}
+    aria-invalid={distance!==''&&measuredDistance(distance)===null} onChange={e=>setDistance(e.target.value)}/>
+  </label>
+  {distance!==''&&measuredDistance(distance)===null&&<p role="alert">请输入大于零的米数，例如 1.25。</p>}
+  <p>沿行走方向测量第一个与最后一个清晰落脚点之间的地面距离。N 次连续交替落脚对应 N−1 个完整步；画面两端拍不全的步不计入。距离可随复核摘要单独保存，改变区间后需重新填写。</p>
+ </div>}
  {!done&&<><label><input type="checkbox" checked={consent} onChange={e=>{agree(e.target.checked);reset()}}/> 成年人同意本地技术验证</label>
  {consent&&!video&&!busy&&<p>待上传视频</p>}
  {consent&&video&&!a&&<>{['M06','M07','M08','M10','M14'].includes(c.id)&&<label>靠近摄像头的一侧（用于选择测量关节） <select disabled={busy} value={side?'左':'右'} onChange={e=>setSide(e.target.value==='左')}><option>左</option><option>右</option></select></label>}
@@ -73,9 +83,9 @@ export default function ExtendedVideo({c,profile,cycle,phase,supported,inspectio
  {busy&&<button onClick={()=>op.current?.abort()}>取消分析</button>}
  {a&&walking&&<p>画面移动方向　{{left:'向左',right:'向右',toward:'朝镜头',away:'远离镜头',unknown:'未能自动确定'}[detected]}</p>}
  {a&&!directionReady&&<p>已处理 {a.frames.length} 帧，检测到人体 {a.frames.filter(f=>f.points.length>0).length} 帧。当前无法核实侧面行走事件。</p>}
- {a&&needsDirection&&<label>请核对侧面行走方向 <select value={manual??''} onChange={e=>direction(e.target.value==='1'?1:e.target.value==='-1'?-1:null)}><option value="">选择方向</option><option value="1">向右</option><option value="-1">向左</option></select></label>}
+ {a&&needsDirection&&<label>请核对侧面行走方向 <select value={manual??''} onChange={e=>{setDistance('');direction(e.target.value==='1'?1:e.target.value==='-1'?-1:null)}}><option value="">选择方向</option><option value="1">向右</option><option value="-1">向左</option></select></label>}
  {a&&mismatch&&<p>移动方向与本指标的拍摄视角不符，请选择对应机位的视频。</p>}
- {video&&a&&isAutoGait(c.id)&&<AutoGaitReview card={c} id={c.id} url={video.url} analysis={a} direction={forward===-1?-1:1} viewIssue={directionReady?undefined:mismatch?'移动方向与侧面直走协议不符，请更换机位。':'未能确认连续侧向前进。请核对动作和方向。'} onSave={value=>save(false,value)}/>}
+ {video&&a&&isAutoGait(c.id)&&<AutoGaitReview key={String(manual)} card={c} id={c.id} url={video.url} analysis={a} distance={distance} clearDistance={()=>setDistance('')} direction={forward===-1?-1:1} viewIssue={directionReady?undefined:mismatch?'移动方向与侧面直走协议不符，请更换机位。':'未能确认连续侧向前进。请核对动作和方向。'} onSave={value=>save(false,value)}/>}
  {video&&a&&!isAutoGait(c.id)&&<VideoAnalysisResult task="stand_quiet" url={video.url} analysis={a} events={emptyEvents} edit={()=>{}} poor={false} changePoor={()=>{}} saved={false} save={()=>{}} result={null}
  custom={{name:c.name,render:(time,current)=><div className="video-review">
  <p>全段姿态质量 {a.quality.confidence} · 有效帧 {(a.quality.coverage*100).toFixed(1)}%</p>
