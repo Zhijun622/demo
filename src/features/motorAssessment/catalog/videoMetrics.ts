@@ -4,11 +4,12 @@ import type {VideoAnalysis} from '../videoAnalysis/videoPoseAnalyzer'
 import type {Id} from './demoScoringProfile'
 export type Mark={label:string;time:number}
 export type Reading={value:number;count?:number; phases?:number[]}
+export interface BimanualOnsetTrial { cueTime:number; leftOnsetTime:number|null; rightOnsetTime:number|null }
 const start='开始', end='结束', left='左侧', right='右侧', base='基线开始', ready='基线结束'
 export const labels:Partial<Record<Id,string[]>>={
  M02:[left,right],M04:[left,right],M05:[left,right],M06:['近侧着地'],M07:['近侧着地'],M08:[start,end],
  M09:[base,ready,start,end],M11:[base,ready,'左手开始','左手结束','右手开始','右手结束'],M12:[base,ready,start,end],
- M14:[base,ready,start,end],M15:[left,right],M17:['开始口令','站起','开始转身','完成转身','坐回'],
+ M14:[base,ready,start,end],M15:[left,right],M16:['提示','左手启动','右手启动'],M17:['开始口令','站起','开始转身','完成转身','坐回'],
  M18:[start,'换步',end],M19:[start,'独立接触',end]}
 const mean=(v:number[])=>v.reduce((a,b)=>a+b,0)/v.length
 const diff=(v:number[])=>v.slice(1).map((x,i)=>x-v[i])
@@ -16,6 +17,19 @@ const percentile=(v:number[],p:number)=>{const sorted=[...v].sort((a,b)=>a-b);co
  return sorted[Math.floor(at)]+(at%1)*(sorted[Math.ceil(at)]-sorted[Math.floor(at)])}
 const cv=(v:number[])=>100*Math.sqrt(v.reduce((s,x)=>s+(x-mean(v))**2,0)/(v.length-1))/mean(v)
 const si=(a:number,b:number)=>200*Math.abs(a-b)/(a+b)
+export function measureM16Trials(trials:readonly BimanualOnsetTrial[]){
+ const valid:number[]=[],reasons:string[]=[]
+ for(const [index,trial] of trials.entries()){
+  if(!Number.isFinite(trial.cueTime)){reasons.push(`试次 ${index+1} 缺少提示时刻`);continue}
+  if(trial.leftOnsetTime===null||trial.rightOnsetTime===null){reasons.push(`试次 ${index+1} 仅一侧启动`);continue}
+  if(!Number.isFinite(trial.leftOnsetTime)||!Number.isFinite(trial.rightOnsetTime)){reasons.push(`试次 ${index+1} 的启动时刻无效`);continue}
+  if(trial.leftOnsetTime<trial.cueTime||trial.rightOnsetTime<trial.cueTime){reasons.push(`试次 ${index+1} 存在提示前动作`);continue}
+  valid.push(Math.abs(trial.leftOnsetTime-trial.rightOnsetTime)*1000)
+ }
+ if(valid.length<2)return {value:null,validTrials:valid.length,reasons:[...reasons,'至少需要两次提示后双侧均实际启动的试次。']}
+ const sorted=valid.sort((a,b)=>a-b),middle=Math.floor(sorted.length/2)
+ return {value:sorted.length%2?sorted[middle]:(sorted[middle-1]+sorted[middle])/2,validTrials:valid.length,reasons}
+}
 // Grade only the selected metric window. Keep the original analysis and all source PTS intact.
 export function reviewMetric(id:Id,a:VideoAnalysis,marks:Mark[],side:boolean,forward:number){
  const reject=(reason:string)=>({reading:null,reason})
@@ -102,6 +116,7 @@ export function calculate(id:Id,a:VideoAnalysis,marks:Mark[],nearLeft:boolean,fo
   M09:()=>({value:sway()}), M12:()=>({value:sway()}),
   M11:()=>({value:si(reach(times[2],times[3],11),reach(times[4],times[5],12))}),
   M14:()=>({value:reach(times[2],times[3],shoulder)}), M15:()=>({value:rhythm.M15()}),
+  M16:()=>({value:Math.abs(times[1]-times[2])*1000}),
   M17:()=>({value:times.at(-1)!-times[0],phases:gaps}),
   M18:()=>({value:times.at(-1)!-times[0],count:marks.length-2}),
   M19:()=>({value:times.at(-1)!-times[0],count:marks.length-2}),

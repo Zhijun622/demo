@@ -16,6 +16,7 @@ export interface AnalyzedFrame {
   torso?: VideoPoint | null
   issues: FrameIssue[]
   light: 'go' | 'stop' | null
+  imageEvidence?: import('../experiments/rgbEvidence').RgbFrameEvidence
 }
 
 export const issueLabels: Record<FrameIssue, string> = {
@@ -34,7 +35,7 @@ export const jointVisible = (point: CameraLandmark | null | undefined) => !!poin
 export interface AnalysisSetup {
   task: CaptureTaskId
   metric?: Id
-  nearSide: BodySide
+  nearSide: BodySide | null
   hand: BodySide
   lightPoint: VideoPoint | null
   buttonPoint: VideoPoint | null
@@ -47,7 +48,9 @@ export function frameIssues(points: AnalyzedFrame['points'], people: number, set
   if (people > 1) issues.push('multiple')
   const visible = (indices: number[]) => indices.every(i => jointVisible(points[i]))
   if (setup.metric) {
-    if (!visible(requiredPoints(setup.metric, setup.nearSide === 'left'))) issues.push('occlusion')
+    if (setup.nearSide === null) {
+      if (!visible([...new Set([...requiredPoints(setup.metric, true), ...requiredPoints(setup.metric, false)])])) issues.push('occlusion')
+    } else if (!visible(requiredPoints(setup.metric, setup.nearSide === 'left'))) issues.push('occlusion')
     return issues
   }
   if (setup.task === 'seated_go_no_go') {
@@ -57,9 +60,9 @@ export function frameIssues(points: AnalyzedFrame['points'], people: number, set
   const side = setup.task === 'walk_10m'
   const nearLeft = setup.nearSide === 'left'
   if (!visible([0])) issues.push('head')
-  if (!visible(side ? nearLeft ? [27, 29, 31] : [28, 30, 32] : [27, 28, 31, 32])) issues.push('feet')
-  if (side && !visible(nearLeft ? [28, 30, 32] : [27, 29, 31])) issues.push('far_foot')
-  if (!visible(side ? nearLeft ? [11, 23, 25] : [12, 24, 26] : [11, 12, 23, 24, 25, 26])) issues.push('occlusion')
+  if (!visible(side && setup.nearSide!==null ? nearLeft ? [27, 29, 31] : [28, 30, 32] : [27, 28, 31, 32])) issues.push('feet')
+  if (side && setup.nearSide!==null && !visible(nearLeft ? [28, 30, 32] : [27, 29, 31])) issues.push('far_foot')
+  if (!visible(side && setup.nearSide!==null ? nearLeft ? [11, 23, 25] : [12, 24, 26] : [11, 12, 23, 24, 25, 26])) issues.push('occlusion')
   const [left, right, hip] = [points[11], points[12], points[23]]
   if (left && right && hip && visible([11, 12, 23])) {
     const ratio = Math.abs(left.x - right.x) * aspectRatio / Math.max(.001, Math.abs(left.y - hip.y))

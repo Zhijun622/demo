@@ -6,6 +6,7 @@ import GamePage from './pages/GamePage'
 import SettingsPage from './pages/SettingsPage'
 const ReportPage = lazy(() => import('./pages/ReportPage'))
 const MotorAssessmentPage = lazy(() => import('./features/motorAssessment/components/MotorAssessmentPage'))
+const Phase51PreviewPage = lazy(() => import('./features/motorAssessment/components/Phase51PreviewPage'))
 
 function AssessmentAlias() {
   const {search} = useLocation()
@@ -17,6 +18,7 @@ export default function AppRoutes() {
     <Route path="/" element={<DashboardPage />} />
     <Route path="/motor-assessment" element={<AssessmentAlias />} />
     <Route path="/assessment" element={<Suspense fallback={<p role="status">正在载入运动评估…</p>}><MotorAssessmentPage /></Suspense>} />
+    <Route path="/assessment/phase51-preview" element={<Suspense fallback={<p role="status">正在载入实验预览…</p>}><Phase51PreviewPage /></Suspense>} />
     <Route path="/training" element={<TrainingPage />} />
     <Route path="/training/game/:gameId" element={<GamePage />} />
     <Route path="/report" element={<Navigate replace to="/assessment?view=report" />} />

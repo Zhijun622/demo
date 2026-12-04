@@ -1,6 +1,7 @@
-import { createPoseLandmarker } from '../../../services/pose/poseLandmarker'
+import { createPoseLandmarker, type PoseModelConfig } from '../../../services/pose/poseLandmarker'
 import { openVideo, videoLimits, type SourceFrame, type VideoMetadata } from './videoDecoder'
 import { frameIssues, qualityOf, torsoPoint, type AnalysisSetup, type AnalyzedFrame } from './videoQualityChecker'
+import { extractRgbFrameEvidence } from '../experiments/rgbEvidence'
 
 export type AnalysisProgress = { phase: 'model' | 'checking' | 'analyzing'; processed: number; total: number | null }
 let running = false
@@ -14,9 +15,9 @@ export async function analyzeVideo(file: File, url: string, setup: AnalysisSetup
     const source = await openVideo(file, url, signal)
     try {
       progress({ phase: 'model', processed: 0, total: null })
-      const { model, delegate } = await createPoseLandmarker({ numPoses: 2, signal })
+      const { model, delegate, config } = await createPoseLandmarker({ numPoses: 2, signal, includeConfig:true })
       try {
-        return await scanDecodedVideo(source, setup, precheck, signal, progress, (frame, modelTime) => model.detectForVideo(frame.canvas, modelTime).landmarks, delegate, onPartial)
+        return await scanDecodedVideo(source, setup, precheck, signal, progress, (frame, modelTime) => model.detectForVideo(frame.canvas, modelTime).landmarks, delegate, onPartial, config)
       } finally { model.close() }
     } finally { source.close() }
   } finally { running = false }
@@ -29,6 +30,7 @@ export interface VideoAnalysis {
   frames: AnalyzedFrame[]
   quality: ReturnType<typeof qualityOf>
   delegate: 'GPU' | 'CPU'
+  modelConfig?: PoseModelConfig
 }
 
 async function* sampleFrames(source: AnalysisSource, fractions: number[]) {
@@ -40,13 +42,13 @@ async function* sampleFrames(source: AnalysisSource, fractions: number[]) {
 
 export async function scanDecodedVideo(source: AnalysisSource, setup: AnalysisSetup, precheck: boolean, signal: AbortSignal,
   progress: (value: AnalysisProgress) => void, detect: FrameDetector, delegate: VideoAnalysis['delegate'],
-  onPartial?: (snapshot: () => VideoAnalysis) => void): Promise<VideoAnalysis> {
+  onPartial?: (snapshot: () => VideoAnalysis) => void, modelConfig?:PoseModelConfig): Promise<VideoAnalysis> {
   const fractions = [.02, .25, .5, .75, .96]
   const sampled = precheck && source.metadata.method === 'webcodecs_pts'
   const total = sampled ? fractions.length : source.metadata.totalFrames
   const iterator = sampled ? sampleFrames(source, fractions) : source.frames()
   const frames: AnalyzedFrame[] = []
-  if (!precheck) onPartial?.(() => ({ metadata: source.metadata, frames, delegate,
+  if (!precheck) onPartial?.(() => ({ metadata: source.metadata, frames, delegate,modelConfig,
     quality: qualityOf(source.metadata, setup.task, frames, rejected, true) }))
   const reader = document.createElement('canvas')
   reader.width = 80
@@ -57,6 +59,7 @@ export async function scanDecodedVideo(source: AnalysisSource, setup: AnalysisSe
   let lastYield = performance.now()
   let rejected = 0
   let previousBackground: number[] = []
+  let previousGray: Uint8Array | undefined
   let nextCheck = 0
   const phase = precheck ? 'checking' : 'analyzing'
   for await (const frame of iterator) {
@@ -86,8 +89,10 @@ export async function scanDecodedVideo(source: AnalysisSource, setup: AnalysisSe
     }
     previousBackground = background
     const light = setup.lightPoint ? lightAt(context, reader, setup.lightPoint) : null
-    const torso = setup.task === 'walk_10m' ? torsoPoint(points, setup.nearSide) : null
-    frames.push({ time: frame.timestamp, duration: frame.duration, startedAt, completedAt, points, torso, issues, light })
+    const torso = setup.task === 'walk_10m' && setup.nearSide ? torsoPoint(points, setup.nearSide) : null
+    const rgb = extractRgbFrameEvidence(context, reader, points, source.metadata.width, source.metadata.height, previousGray)
+    previousGray = rgb.grayscale
+    frames.push({ time: frame.timestamp, duration: frame.duration, startedAt, completedAt, points, torso, issues, light, imageEvidence:rgb.evidence })
     if (completedAt - lastYield > 45) {
       progress({ phase, processed: observed, total })
       await new Promise<void>(resolve => window.setTimeout(resolve, 0))
@@ -103,7 +108,7 @@ export async function scanDecodedVideo(source: AnalysisSource, setup: AnalysisSe
     if (quality.status === 'ready') quality.status = 'limited'
     if (quality.confidence === 'A') quality.confidence = 'B'
   }
-  return { metadata: source.metadata, frames, quality, delegate }
+  return { metadata: source.metadata, frames, quality, delegate,modelConfig }
 }
 
 function lightAt(context: CanvasRenderingContext2D, canvas: HTMLCanvasElement, point: { x: number; y: number }) {

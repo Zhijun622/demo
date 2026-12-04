@@ -1,6 +1,6 @@
 # 阶段 8.6 Phase 5 最终报告
 
-生成时间：2026-12-03T09:25:08.923Z
+生成时间：2026-12-03T13:37:30.335Z
 
 ## 结论
 
@@ -78,8 +78,8 @@ C9 在亮侧面开发片段仍有 3 个未匹配 IC 候选，因此没有替换�
 - 新增并实际分析 9 个 WeightGait 官方样例；原 MP4 保留，VP8/WebM 仅为同源浏览器副本。
 - 样例原始采样率为 7 FPS，没有因关键点覆盖较高而绕过周期和时间分辨率要求。
 - 来源：https://homepages.inf.ed.ac.uk/rbf/WeightGait/ ，仅限学术用途且需引用。
-- 重新核实但未下载、未计入样本：Health&Gait（官方发布不提供原始 RGB 录像）、Human Gait Analysis（26 名青年、四视角、CC BY 4.0）、DissabledGait（130 段、CC BY 4.0）、GaHu-Video（44 名受试者、396 段剪辑、CC BY 4.0）。
-- LIVE-GaitNeuroKids 当前 Zenodo 记录含 1.7 GB 儿童视频及 CP/ITW/TD 数据；涉及未成年人且当前记录的许可信息需进一步确认，本阶段未下载。
+- 重新核实但未下载、未计入样本：Health&Gait（https://zenodo.org/records/14039922，官方论文说明不提供原始 RGB 录像）、Human Gait Analysis（https://data.mendeley.com/datasets/xt8vk4n3mv/1，26 名青年、四视角、CC BY 4.0）、DissabledGait（https://data.mendeley.com/datasets/v6hy35ydch/2，130 段、CC BY 4.0）、GaHu-Video（https://data.mendeley.com/datasets/gprg4s73v4/1，44 名受试者、396 段剪辑、CC BY 4.0）。
+- LIVE-GaitNeuroKids（https://zenodo.org/records/21278362）当前记录含 1.7 GB 儿童视频及 CP/ITW/TD 数据；涉及未成年人且当前记录的许可信息需进一步确认，本阶段未下载。
 - 未下载的数据集链接没有被当成已获得视频，也没有进入覆盖率分母。
 
 ## 实际能力边界

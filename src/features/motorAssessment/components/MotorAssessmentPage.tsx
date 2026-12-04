@@ -321,6 +321,7 @@ export default function MotorAssessmentPage() {
       <button aria-pressed={mode==='video'&&screen!=='history'} onClick={()=>navigate('video')}>视频评估</button>
       <button aria-pressed={mode==='report'} onClick={()=>navigate('report')}>视频测量报告</button>
       {mode==='demo'?<button onClick={()=>{if(window.confirm('返回视频评估并重置演示界面？'))navigate('video')}}>重置演示</button>:<button onClick={()=>navigate('demo')}>加载完整演示案例</button>}
+      <Link to="/assessment/phase51-preview">Phase 5.1 实验预览</Link>
     </nav>
     {screen==='list'&&!selected&&<>
       {mode!=='demo'&&<section className="motor-video-panel">
@@ -400,7 +401,7 @@ export default function MotorAssessmentPage() {
       {permission && video && <div className="video-review">
         {task==='stand_quiet'&&<label>本次批准的脚位 <select value={stance} disabled={busy} onChange={e=>{setStance(e.target.value);setConditions(false);setCheck(null)}}>
           {(eligibility.status==='eligible'&&eligibility.setup.posturalSupport==='standing'?['按审核脚位','批准的支持站立']:['按审核脚位','并足站立','前后站立','经专业人员明确批准的单腿站立']).map(x=><option key={x}>{x}</option>)}</select></label>}
-        {guide.view === 'side' && <label>靠近摄像头的一侧（用于定位躯干与检查近侧脚） <select value={setup.nearSide} disabled={busy}
+        {guide.view === 'side' && <label>靠近摄像头的一侧（用于定位躯干与检查近侧脚） <select value={setup.nearSide ?? 'left'} disabled={busy}
           onChange={event => { setSetup({ ...setup, nearSide: event.target.value as BodySide }); setCheck(null) }}>
           <option value="left">左侧</option><option value="right">右侧</option>
         </select></label>}
