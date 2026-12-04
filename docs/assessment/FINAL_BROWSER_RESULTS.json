@@ -1,0 +1,31 @@
+{
+  "status": "PASS",
+  "checks": {
+    "productionPreviewLoaded": true,
+    "singleInferenceSnapshot": true,
+    "basicMotionLayer": true,
+    "bilateralKneeCurves": true,
+    "bilateralHipCurves": true,
+    "wristTrajectories": true,
+    "skeletonOverlay": true,
+    "layeredResults": true,
+    "specificFailureReasons": true,
+    "nearSideNotAutoConfirmed": true,
+    "localProxyRecoveredWhileFormalBlocked": true,
+    "eventCandidateStateVisible": true,
+    "sideConfirmationRecomputes": true,
+    "sideConfirmationReusesPoseCache": true,
+    "formalStorageUnchanged": true
+  },
+  "video": "C:\\Users\\1\\Desktop\\挑战杯\\demo\\.npm-cache\\stage82-real-videos\\01_侧面直线行走_M01-M08-M10\\side-crop.mp4",
+  "snapshotSummary": {
+    "frames": 71,
+    "proxies": 7,
+    "results": 8
+  },
+  "notes": [
+    "使用生产构建、本地 Lite 模型和现有公开成人工程视频。",
+    "近镜侧确认只重算缓存结果；未重新执行模型推理。",
+    "没有独立距离或事件参考，因此不评价准确率。"
+  ]
+}

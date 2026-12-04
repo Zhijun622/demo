@@ -1,0 +1,33 @@
+{
+  "status": "PASS",
+  "checks": {
+    "productionPreviewLoaded": true,
+    "measurementInputsBeforeAnalysis": true,
+    "realVideoAnalyzed": true,
+    "liteModelRecorded": true,
+    "batchRelevantMetrics": true,
+    "sharedInferenceResultCards": true,
+    "noFakeUserConfirmation": true,
+    "invalidIntervalEntered": true,
+    "invalidIntervalBlocksFallback": true,
+    "groundLineVisualMarker": true,
+    "formalStorageUnchanged": true,
+    "refreshRequiresReselect": true,
+    "localLifecycleText": true
+  },
+  "cards": [
+    "M02 · 步频步行节律控制128.571 steps/mintechnical_estimate · research_candidate",
+    "M03 · 平均步长步幅与向前推进未形成数值none · unmeasurable",
+    "M04 · 步时变异系数步行节律稳定性未形成数值none · unmeasurable",
+    "M05 · 左右步时不对称指数两侧步行协调未形成数值none · unmeasurable",
+    "M06 · 膝关节屈伸活动范围膝关节弯伸幅度未形成数值none · unmeasurable",
+    "M07 · 髋关节屈伸活动范围髋关节弯伸幅度未形成数值none · unmeasurable",
+    "M08 · 躯干前倾角躯干前后姿势控制未形成数值none · unmeasurable",
+    "M10 · 足部离地高度代理值摆动期抬脚与清障未形成数值none · unmeasurable"
+  ],
+  "video": "C:\\Users\\1\\Desktop\\挑战杯\\demo\\.npm-cache\\stage82-real-videos\\01_侧面直线行走_M01-M08-M10\\side-crop.mp4",
+  "notes": [
+    "浏览器使用生产构建、本地 Lite 模型和真实公开成人步行视频。",
+    "未提供独立事件或距离真值，因此未评价准确率。"
+  ]
+}

@@ -21,7 +21,9 @@ def open_cdp(profile):
     return websocket.create_connection(page['webSocketDebuggerUrl'],suppress_origin=True,timeout=180)
 def main():
     OUT.mkdir(parents=True,exist_ok=True);profile=pathlib.Path(tempfile.mkdtemp(prefix='edge-',dir=OUT))
-    server=subprocess.Popen([str(ROOT/'node_modules'/'.bin'/'vite.cmd'),'preview','--host','127.0.0.1','--port',str(PORT)],cwd=ROOT)
+    node=shutil.which('node')
+    if not node: raise RuntimeError('node unavailable')
+    server=subprocess.Popen([node,str(ROOT/'node_modules'/'vite'/'bin'/'vite.js'),'preview','--host','127.0.0.1','--port',str(PORT),'--strictPort'],cwd=ROOT)
     browser=sock=None
     try:
         wait_server();browser=subprocess.Popen([r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe','--headless=new','--disable-background-networking','--disable-extensions','--no-proxy-server','--remote-debugging-port=0','--user-data-dir='+str(profile),'about:blank'],stderr=subprocess.DEVNULL)
@@ -46,15 +48,23 @@ def main():
         call('Page.navigate',url=ORIGIN+'/assessment/phase51-preview');wait_js("document.querySelector('h1')?.textContent.includes('Phase 5.2')",'preview unavailable')
         before=js('JSON.stringify(localStorage)');handle=call('Runtime.evaluate',expression="document.querySelector('input[type=file]')")
         call('DOM.setFileInputFiles',objectId=handle['result']['objectId'],files=[str(VIDEO.resolve())]);wait_js("document.querySelector('video')?.src.startsWith('blob:')",'video preview unavailable')
+        wait_js("![...document.querySelectorAll('button')].find(x=>x.textContent.includes('运行一次'))?.disabled",'video hash binding unavailable')
+        inputs_before=js("document.body.textContent.includes('路线过起点时间') && document.body.textContent.includes('分析开始')")
         js("[...document.querySelectorAll('button')].find(x=>x.textContent.includes('运行一次'))?.click()")
         wait_js("document.body.textContent.includes('姿态分析完成')",'analysis did not finish')
         wait_js("document.querySelectorAll('.phase52-results button').length>=8",'batch results unavailable')
         cards=js("[...document.querySelectorAll('.phase52-results button')].map(x=>x.textContent)")
-        after=js('JSON.stringify(localStorage)');defaults=js("[...document.querySelectorAll('.phase51-inputs input')].every(x=>x.value==='') && !document.querySelector('.video-confirm input').checked")
+        model_recorded=js("document.body.textContent.includes('MediaPipe Pose Landmarker Lite')")
+        after=js('JSON.stringify(localStorage)');defaults=js("!document.querySelector('.video-confirm input').checked && document.querySelector('select').value==='walk_side'")
+        invalid_interval=js("(()=>{const labels=[...document.querySelectorAll('label')];for(const [text,value] of [['分析开始','2'],['分析结束','1']]){const input=labels.find(x=>x.textContent.includes(text))?.querySelector('input');if(!input)return false;const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;set.call(input,value);input.dispatchEvent(new Event('input',{bubbles:true}));input.dispatchEvent(new Event('change',{bubbles:true}))}return true})()")
+        wait_js("document.body.textContent.includes('不会静默回退到自动区间')",'invalid interval did not block fallback')
+        invalid_blocked=js("document.body.textContent.includes('F12')")
+        js("(()=>{const input=[...document.querySelectorAll('label')].find(x=>x.textContent.includes('地线 y'))?.querySelector('input[type=range]');if(!input)return false;const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;set.call(input,'.82');input.dispatchEvent(new Event('input',{bubbles:true}));input.dispatchEvent(new Event('change',{bubbles:true}));return true})()")
+        wait_js("!!document.querySelector('.phase51-ground-line')",'ground line marker unavailable');ground_marker=True
         call('Page.reload',ignoreCache=True);wait_js("document.querySelector('h1')?.textContent.includes('Phase 5.2')",'reload failed')
-        checks={'productionPreviewLoaded':True,'realVideoAnalyzed':True,'batchRelevantMetrics':len(cards)>=8,'sharedInferenceResultCards':any('M02' in card for card in cards) and any('M08' in card for card in cards),'noFakeUserConfirmation':defaults,'formalStorageUnchanged':before==after,'refreshRequiresReselect':js("!document.querySelector('video')"),'localLifecycleText':js("document.body.textContent.includes('原始视频不会上传或保存')")}
-        result={'status':'PASS' if all(checks.values()) else 'FAIL','checks':checks,'cards':cards}
-        (OUT/'results.json').write_text(json.dumps(result,ensure_ascii=False,indent=2),encoding='utf8');print(json.dumps(result,ensure_ascii=False,indent=2))
+        checks={'productionPreviewLoaded':True,'measurementInputsBeforeAnalysis':inputs_before,'realVideoAnalyzed':True,'liteModelRecorded':model_recorded,'batchRelevantMetrics':len(cards)>=8,'sharedInferenceResultCards':any('M02' in card for card in cards) and any('M08' in card for card in cards),'noFakeUserConfirmation':defaults,'invalidIntervalEntered':invalid_interval,'invalidIntervalBlocksFallback':invalid_blocked,'groundLineVisualMarker':ground_marker,'formalStorageUnchanged':before==after,'refreshRequiresReselect':js("!document.querySelector('video')"),'localLifecycleText':js("document.body.textContent.includes('原始视频不会上传或保存')")}
+        result={'status':'PASS' if all(checks.values()) else 'FAIL','checks':checks,'cards':cards,'video':str(VIDEO),'notes':['浏览器使用生产构建、本地 Lite 模型和真实公开成人步行视频。','未提供独立事件或距离真值，因此未评价准确率。']}
+        payload=json.dumps(result,ensure_ascii=False,indent=2);(OUT/'results.json').write_text(payload,encoding='utf8');(ROOT/'docs'/'assessment'/'PHASE5_2_FINAL_BROWSER_RESULTS.json').write_text(payload+'\n',encoding='utf8');print(payload)
         if result['status']!='PASS': raise AssertionError(checks)
     finally:
         if sock:sock.close()

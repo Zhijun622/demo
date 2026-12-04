@@ -15,6 +15,7 @@ import { requirementsFor, type FeatureName } from './metricRequirements'
 import { availableSeries, extractMotionFeatures, featureCoverage, type MotionFeatureCache, type MotionFeatureId } from './motionFeatures'
 import { detectMotionPhases } from './motionPhases'
 import { inspectTopologyQuality } from './topologyQuality'
+import { summarizeBasicMotion, type BasicMotionSummary, type LocalMotionProxy } from './basicMotionSummary'
 import { reviewTrialTiming } from '../videoAnalysis/reactionTiming'
 import type { ReactionEvent } from '../videoAnalysis/videoMeasurements'
 
@@ -361,6 +362,7 @@ export interface Phase51ExecutionInput {
   eventCountConfirmed?: boolean
   invalidRequestedInterval?: boolean
   phase52Stage?: 'E2_interval' | 'E3_formula' | 'E4_normalization' | 'E5_evidence'
+  basicMotionSummary?: BasicMotionSummary
 }
 
 export interface AnalysisInterval {
@@ -400,6 +402,11 @@ export interface Phase51MetricExecution extends Omit<Phase5MetricExecution,'sche
   rhythmCandidates: readonly RhythmEstimate[]
   secondaryValue?: number | null
   secondaryUnit?: string | null
+  leftRequiredLandmarkCoverage: number | null
+  rightRequiredLandmarkCoverage: number | null
+  availableMotionFeatures: MotionFeatureId[]
+  localProxyResults: LocalMotionProxy[]
+  diagnosticConditions: Phase5Failure[]
 }
 
 const taskMatches=(metric:Id,selectedTask:MotorTaskId)=>requirementsFor(metric).taskProtocol.includes(selectedTask)
@@ -418,7 +425,8 @@ function adaptLegacy(input:Phase51ExecutionInput,legacy:Phase5MetricExecution,in
   rejectedMethods:legacy.value===null?[{method:legacy.method,reason:legacy.firstFailure?.detail??'未输出数值。'}]:[],intervalSource,
   analysisInterval:null,selectedTaskMatches:protocolPassed,detectedProtocolStatus:protocolPassed?'unknown':'rejected',
    measurementReady:legacy.value!==null&&Number.isFinite(legacy.value),measurementKind:legacy.value!==null?'technical_estimate':'none',
-   evaluationApplicable:input.groundTruthApplicable??null,userProtocolConfirmed:input.userConfirmedProtocol===true,rhythmCandidates:[]}
+   evaluationApplicable:input.groundTruthApplicable??null,userProtocolConfirmed:input.userConfirmedProtocol===true,rhythmCandidates:[],
+   leftRequiredLandmarkCoverage:null,rightRequiredLandmarkCoverage:null,availableMotionFeatures:[],localProxyResults:[],diagnosticConditions:legacy.failureReasons}
 }
 
 function phase51Failure(input:Phase51ExecutionInput,failures:Phase5Failure[],base:Partial<Phase51MetricExecution>={}):Phase51MetricExecution{
@@ -432,7 +440,8 @@ function phase51Failure(input:Phase51ExecutionInput,failures:Phase5Failure[],bas
     unavailableFeatures:requirements.requiredFeatures.slice(),rejectedMethods:failures.map(failure=>({method:failure.stage,reason:failure.detail})),intervalSource:'none',
     analysisInterval:null,selectedTaskMatches,detectedProtocolStatus:rejected?'rejected':'unknown',measurementReady:false,
     measurementKind:'none',evaluationApplicable:input.groundTruthApplicable??null,userProtocolConfirmed:input.userConfirmedProtocol===true,
-    rhythmCandidates:[],...base}
+    rhythmCandidates:[],leftRequiredLandmarkCoverage:null,rightRequiredLandmarkCoverage:null,availableMotionFeatures:[],localProxyResults:[],
+    diagnosticConditions:failures,...base}
 }
 
 function makeAnalysisInterval(input:Phase51ExecutionInput,start:number,end:number,source:AnalysisInterval['source']):AnalysisInterval|null{
@@ -560,6 +569,14 @@ function requiredAvailability(cache:MotionFeatureCache,features:readonly Feature
   return {used,unavailable}
 }
 
+function metricLocalProxies(metric:Id,summary:BasicMotionSummary){
+  if(metric==='M06')return summary.localProxies.filter(proxy=>proxy.id.includes('knee_angle'))
+  if(metric==='M07')return summary.localProxies.filter(proxy=>proxy.id.includes('hip_angle'))
+  if(metric==='M08')return summary.localProxies.filter(proxy=>proxy.id.includes('trunk_angle'))
+  if(metric==='M14')return summary.localProxies.filter(proxy=>proxy.id.includes('wrist_local_amplitude'))
+  return []
+}
+
 /**
  * Phase 5.1 calculation path. Applicability labels are not calculation inputs: only the selected task,
  * observed pose/motion evidence and explicit user measurements can authorize a result.
@@ -575,14 +592,28 @@ export function executePhase51Metric(input:Phase51ExecutionInput):Phase51MetricE
   if(input.invalidRequestedInterval)return phase51Failure(input,[{code:'F12',stage:'analysis_interval',detail:'人工分析区间无效；已明确阻止计算，没有回退到自动区间。'}],{
     selectedTaskMatches:true,detectedProtocolStatus:'unknown',protocolPassed:false})
   const nearLeft=chooseSide(input),sideSpecific=['M06','M07','M08','M10','M14'].includes(input.metric)
-  if(sideSpecific&&nearLeft===null)return phase51Failure(input,[{code:'F04',stage:'near_side',detail:'近镜侧尚未确认；系统不会按关键点可见率自动选择左右侧。'}],{
-    selectedTaskMatches:true,detectedProtocolStatus:'unknown',protocolPassed:false,manualInputRequired:true})
-  const quality=inspectMetricQuality(input.analysis,input.metric,nearLeft??true),span=quality.longestUsableSpan
+  const cache=input.featureCache??extractMotionFeatures(input.analysis)
+  const basicMotion=input.basicMotionSummary??summarizeBasicMotion(input.analysis,cache,nearLeft===null?null:nearLeft?'left':'right')
+  const leftQuality=inspectMetricQuality(input.analysis,input.metric,true)
+  const rightQuality=inspectMetricQuality(input.analysis,input.metric,false)
+  const quality=nearLeft===null
+    ? (leftQuality.usableFrames>=rightQuality.usableFrames?leftQuality:rightQuality)
+    : (nearLeft?leftQuality:rightQuality)
+  const span=quality.longestUsableSpan
   const coverage=input.analysis.frames.length?quality.usableFrames/input.analysis.frames.length:0
   const qualityBase={requiredLandmarkCoverage:coverage,hardBreakCount:quality.hardBreakFrames,softMissingCount:quality.softMissingFrames,
-    start:span?.start??null,end:span?.end??null,validDuration:span?span.end-span.start:0}
-  if(!span||coverage<.35)return phase51Failure(input,[{code:'F03',stage:'landmarks',detail:'本指标必要关键点没有形成可用连续区间。'}],qualityBase)
-  const cache=input.featureCache??extractMotionFeatures(input.analysis)
+    start:span?.start??null,end:span?.end??null,validDuration:span?span.end-span.start:0,
+    leftRequiredLandmarkCoverage:input.analysis.frames.length?leftQuality.usableFrames/input.analysis.frames.length:0,
+    rightRequiredLandmarkCoverage:input.analysis.frames.length?rightQuality.usableFrames/input.analysis.frames.length:0,
+    availableMotionFeatures:basicMotion.series.filter(series=>series.coverage>0).map(series=>series.feature),
+    localProxyResults:metricLocalProxies(input.metric,basicMotion)}
+  const nearSideCondition:Phase5Failure|null=sideSpecific&&nearLeft===null
+    ?{code:'F04',stage:'near_side',detail:'近镜侧尚未确认；已保留双侧基础运动信息，但不会按可见率自动选择正式测量侧。'}:null
+  if(!span||coverage<.35){
+    const failures:Phase5Failure[]=[{code:'F03',stage:'landmarks',detail:'本指标必要关键点没有形成可用连续区间。'}]
+    if(nearSideCondition)failures.unshift(nearSideCondition)
+    return phase51Failure(input,failures,{...qualityBase,manualInputRequired:nearSideCondition!==null,diagnosticConditions:failures})
+  }
   const phases=detectMotionPhases(input.analysis,cache,input.selectedTask)
   const expectedKind=input.selectedTask==='stand_quiet'?'static_standing':input.selectedTask.startsWith('walk')?'walking':
     input.selectedTask.startsWith('seated_')&&input.selectedTask!=='seated_go_no_go'?'upper_limb_action':
@@ -594,6 +625,16 @@ export function executePhase51Metric(input:Phase51ExecutionInput):Phase51MetricE
     input.scheme==='B2_metric_dependencies'?makeAnalysisInterval(input,span.start,span.end,'quality_span'):
       detected?makeAnalysisInterval(input,detected.start,detected.end,'signal_phase'):
         fallbackWalkingInterval?makeAnalysisInterval(input,fallbackWalkingInterval.start,fallbackWalkingInterval.end,'signal_phase'):null)
+  if(input.analysisInterval){
+    const bindingFailures:Phase5Failure[]=[]
+    if(input.analysisInterval.task!==input.selectedTask||input.analysisInterval.metric!==input.metric)
+      bindingFailures.push({code:'F12',stage:'interval_binding',detail:'人工区间绑定的任务或指标与当前计算不一致。'})
+    if(input.videoId&&input.analysisInterval.videoId!==input.videoId||input.videoHash&&input.analysisInterval.videoHash!==input.videoHash)
+      bindingFailures.push({code:'F12',stage:'interval_binding',detail:'人工区间不属于当前视频。'})
+    if(!input.analysis.frames.some(frame=>frame.time===input.analysisInterval!.sourceStartTimestamp)||!input.analysis.frames.some(frame=>frame.time===input.analysisInterval!.sourceEndTimestamp))
+      bindingFailures.push({code:'F12',stage:'interval_binding',detail:'人工区间边界不是当前视频的真实源时间戳。'})
+    if(bindingFailures.length)return phase51Failure(input,bindingFailures,{...qualityBase,analysisInterval:input.analysisInterval,intervalSource:'reviewed_marks',manualInputRequired:true})
+  }
   const availability=requiredAvailability(cache,requirements.requiredFeatures)
   const topology=input.scheme==='B4_local_features'||input.scheme==='B5_user_inputs'?inspectTopologyQuality(input.analysis):[]
   const evidence=[`所选任务：${input.selectedTask}`,...(detected?.evidence??[]),
@@ -604,16 +645,21 @@ export function executePhase51Metric(input:Phase51ExecutionInput):Phase51MetricE
   const detectedProtocolStatus:Phase51MetricExecution['detectedProtocolStatus']=protocolSpecificEvidence?'passed':'unknown'
   const common={...qualityBase,protocolPassed:detectedProtocolStatus==='passed',selectedTaskMatches:true,detectedProtocolStatus,detectedTaskEvidence:evidence,
     usedFeatures:availability.used,unavailableFeatures:availability.unavailable,analysisInterval:selectedInterval,
-    intervalSource:selectedInterval?.source??'none' as Phase51MetricExecution['intervalSource']}
+    intervalSource:selectedInterval?.source??'none' as Phase51MetricExecution['intervalSource'],
+    diagnosticConditions:nearSideCondition?[nearSideCondition]:[]}
   const done=(value:number,method:string,status:Phase5ResultStatus,notes:string[]=[],confidence:'A'|'B'|'C'='B',measurementKind:Phase52MeasurementKind='technical_estimate'):Phase51MetricExecution=>Number.isFinite(value)?({
     ...phase51Failure(input,[],common),value,status,method,confidence,numericOutput:true,firstFailure:null,failureReasons:[],
     rejectedMethods:[],notes,start:selectedInterval?.sourceStartTimestamp??span.start,end:selectedInterval?.sourceEndTimestamp??span.end,
     validDuration:(selectedInterval?.sourceEndTimestamp??span.end)-(selectedInterval?.sourceStartTimestamp??span.start),unavailableFeatures:[],
     measurementReady:true,measurementKind,
   }):phase51Failure(input,[{code:'F13',stage:'numeric_output',detail:'计算产生了非有限数值，已阻止输出。'}],common)
-  const reject=(code:Phase5FailureCode,stage:string,detail:string,manualInputRequired=false)=>phase51Failure(input,[{code,stage,detail}],{
+  const reject=(code:Phase5FailureCode,stage:string,detail:string,manualInputRequired=false)=>{
+    const failure:Phase5Failure={code,stage,detail},diagnosticConditions=[...(common.diagnosticConditions??[]),failure]
+    return phase51Failure(input,[failure],{
     ...common,protocolPassed:code==='F05'?false:common.protocolPassed,
-    detectedProtocolStatus:code==='F05'?'rejected':common.detectedProtocolStatus,manualInputRequired,rejectedMethods:[{method:stage,reason:detail}]})
+    detectedProtocolStatus:code==='F05'?'rejected':common.detectedProtocolStatus,manualInputRequired:manualInputRequired||nearSideCondition!==null,
+    rejectedMethods:[{method:stage,reason:detail}],diagnosticConditions})
+  }
   if(input.metric==='M01'){
     const interval=selectedInterval??(input.distanceRecord?makeAnalysisInterval(input,input.distanceRecord.analysisStartSeconds,input.distanceRecord.analysisEndSeconds,'reviewed_marks'):null)
     if(!interval)return reject('F06','route_interval','缺少与当前视频绑定的实测路线分析区间。',true)
@@ -634,6 +680,8 @@ export function executePhase51Metric(input:Phase51ExecutionInput):Phase51MetricE
       if(!walking.continuousWalking)return reject('F05','walking_protocol','画面未同时满足侧面、连续水平前进和周期运动证据。')
       if(!walking.periodicMotion||!walking.rhythm?.cadenceStepsPerMinute)return reject('F07','rhythm','步行区间没有形成可复核节律。')
       const selected=selectPhase5Rhythm(walking.rhythmCandidates)
+      const usableRhythms=walking.rhythmCandidates.filter(candidate=>candidate.cadenceStepsPerMinute!==null&&candidate.evidenceLevel!=='unmeasurable')
+      if(usableRhythms.length<2)return reject('F07','rhythm_consensus','只有单一节律方法输出候选；静态前后缀或低频趋势不能单独制造步频数值。')
       const lowRate=frameRate(input.analysis)<10
       const chosen=selected.selected??walking.rhythm
       return {...done(chosen.cadenceStepsPerMinute!,chosen.method,lowRate||selected.status==='needs_review'?'needs_review':'research_candidate',
@@ -674,6 +722,14 @@ export function executePhase51Metric(input:Phase51ExecutionInput):Phase51MetricE
       if(!walking.sideViewSupported||!translates)return reject('F05','walking_protocol','未形成侧面连续水平前进行走证据；该判断不依赖步频。')
     }
     if(input.metric==='M06'||input.metric==='M07'){
+      if(nearLeft===null){
+        const failures:Phase5Failure[]=[
+          nearSideCondition!,
+          {code:'F07',stage:'complete_cycles',detail:'尚未绑定经独立确认的同侧完整步态周期；双侧局部二维角度范围仅作为 B 层代理保留。'},
+        ]
+        return phase51Failure(input,failures,{...common,manualInputRequired:true,diagnosticConditions:failures,
+          rejectedMethods:failures.map(failure=>({method:failure.stage,reason:failure.detail}))})
+      }
       const side=nearLeft as boolean
       const feature:MotionFeatureId=input.metric==='M06'?(side?'left_knee_angle_deg':'right_knee_angle_deg'):(side?'left_hip_angle_deg':'right_hip_angle_deg')
       if(input.phase52Stage==='E2_interval'){
@@ -694,6 +750,12 @@ export function executePhase51Metric(input:Phase51ExecutionInput):Phase51MetricE
         ['未形成两个可靠同侧接触边界；这里只显示局部运动学代理，不计作原指标成功。'],'C','local_kinematic_proxy')
     }
     if(input.metric==='M08'){
+      if(nearLeft===null){
+        const failures:Phase5Failure[]=[nearSideCondition!]
+        if(!input.forward)failures.push({code:'F05',stage:'forward_axis',detail:'前进方向尚未确认；躯干轴相对图像竖直方向的变化仍作为 B 层信息保留。'})
+        return phase51Failure(input,failures,{...common,manualInputRequired:true,diagnosticConditions:failures,
+          rejectedMethods:failures.map(failure=>({method:failure.stage,reason:failure.detail}))})
+      }
       if(input.phase52Stage==='E2_interval'){
         const legacy=medianIn(cache,'trunk_angle_deg',start,end)
         return legacy===null?reject('F03','trunk','躯干轴样本不足。'):done(legacy,'e2_bilateral_trunk_axis_median','needs_review',['E2 只验证区间一致性，保留 Phase 5.1 双侧躯干轴。'],'C','technical_estimate')
@@ -708,6 +770,13 @@ export function executePhase51Metric(input:Phase51ExecutionInput):Phase51MetricE
       return value===null?reject('F03','trunk_sway','躯干中心样本不足。'):done(value,input.metric==='M09'?'fixed_scale_front_walk_trunk_sway':'fixed_scale_static_stand_trunk_sway','needs_review',['使用固定参考躯干尺度；二维投影待独立参考验证。'],'C','technical_estimate')
     }
     if(input.metric==='M10'){
+      if(nearLeft===null){
+        const failures:Phase5Failure[]=[nearSideCondition!]
+        if(input.groundLineY===null||input.groundLineY===undefined)failures.push({code:'F08',stage:'ground_line',detail:'缺少经画面核对的地线。'})
+        if(!(input.confirmedGaitEvents??[]).length)failures.push({code:'F07',stage:'swing_interval',detail:'没有独立确认的同侧 TO→IC 摆动区间。'})
+        return phase51Failure(input,failures,{...common,manualInputRequired:true,diagnosticConditions:failures,
+          rejectedMethods:failures.map(failure=>({method:failure.stage,reason:failure.detail}))})
+      }
       if(input.groundLineY===null||input.groundLineY===undefined)return reject('F08','ground_line','缺少经画面核对的地线。',true)
       const side=nearLeft as boolean,expected=side?'LEFT':'RIGHT',confirmed=(input.confirmedGaitEvents??[]).filter(event=>event.side===expected).sort((a,b)=>a.time-b.time)
       const swings=confirmed.flatMap((event,index)=>event.eventType==='TO'?confirmed.slice(index+1).find(next=>next.eventType==='IC')?[{start:event.time,end:confirmed.slice(index+1).find(next=>next.eventType==='IC')!.time}]:[]:[])
@@ -731,6 +800,13 @@ export function executePhase51Metric(input:Phase51ExecutionInput):Phase51MetricE
         [input.phase52Stage==='E2_interval'?'E2 只验证区间一致性，保留 Phase 5.1 水平腕范围。':'按腕相对肩的二维位移范围计算；需复核两侧目标和起点一致。'],'C',input.phase52Stage==='E2_interval'?'technical_estimate':'formal_metric')
     }
     if(input.metric==='M14'){
+      if(nearLeft===null){
+        const failures:Phase5Failure[]=[nearSideCondition!]
+        if(!input.forward)failures.push({code:'F05',stage:'forward_axis',detail:'坐位前伸方向尚未确认。'})
+        if(!input.stableBaseline?.confirmed)failures.push({code:'F06',stage:'stable_baseline',detail:'尚未人工确认稳定坐位基线；双侧腕局部轨迹仍作为 B 层信息保留。'})
+        return phase51Failure(input,failures,{...common,manualInputRequired:true,diagnosticConditions:failures,
+          rejectedMethods:failures.map(failure=>({method:failure.stage,reason:failure.detail}))})
+      }
       if(input.phase52Stage==='E2_interval'){
         const legacy=rangeIn(cache,(nearLeft as boolean)?'left_wrist_relative_x':'right_wrist_relative_x',start,end)
         return legacy===null?reject('F03','forward_reach','近侧腕变化不足。'):done(legacy,'e2_horizontal_wrist_range','needs_review',['E2 只验证区间一致性，保留 Phase 5.1 水平范围。'],'C','technical_estimate')

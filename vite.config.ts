@@ -36,4 +36,5 @@ function disableMediaPipeTelemetry(): Plugin {
 export default defineConfig(({ mode }) => ({
   base: mode === 'github-pages' ? '/demo/' : '/',
   plugins: [disableMediaPipeTelemetry(), react()],
+  test: { exclude: ['**/node_modules/**', '**/dist/**', 'PHASE5_2_REVIEW/**'] },
 }))

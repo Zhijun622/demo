@@ -7,6 +7,7 @@ import { extractMotionFeatures } from './motionFeatures'
 import { detectMotionPhases } from './motionPhases'
 import { requirementsFor } from './metricRequirements'
 import { extractRgbFrameEvidence } from './rgbEvidence'
+import { summarizeBasicMotion } from './basicMotionSummary'
 
 const point = (x: number, y: number) => ({ x, y, visibility: 1, presence: 1 })
 function walking(): VideoAnalysis {
@@ -81,6 +82,7 @@ describe('Phase 8.6 Phase 5 metric-independent execution', () => {
   })
 
   it('keeps conflicting R0-R3 estimates in needs-review state', () => {
+    expect(selectPhase5Rhythm([rhythm('R3_dft', 33)]).status).toBe('needs_review')
     expect(selectPhase5Rhythm([rhythm('R0_production', 80), rhythm('R2_autocorrelation', 150)]).status).toBe('needs_review')
     expect(selectPhase5Rhythm([rhythm('R0_production', 120), rhythm('R2_autocorrelation', 126)]).status).toBe('research_candidate')
   })
@@ -235,6 +237,21 @@ describe('Phase 8.6 Phase 5.2 measurement correctness',()=>{
     const result=executePhase51Metric({metric:'M10',analysis:walking(),scheme:'B4_local_features',selectedTask:'walk_side',groundLineY:.9})
     expect(result.value).toBeNull()
     expect(result.firstFailure?.code).toBe('F04')
+    expect(result.leftRequiredLandmarkCoverage).not.toBeNull()
+    expect(result.rightRequiredLandmarkCoverage).not.toBeNull()
+    expect(result.availableMotionFeatures).toContain('left_knee_angle_deg')
+  })
+
+  it('retains bilateral local knee and hip motion when near side is unknown',()=>{
+    const analysis=walking(),cache=extractMotionFeatures(analysis),summary=summarizeBasicMotion(analysis,cache)
+    expect(summary.nearSide.confirmed).toBeNull()
+    expect(summary.series.find(series=>series.feature==='left_knee_angle_deg')?.points.length).toBeGreaterThan(30)
+    expect(summary.series.find(series=>series.feature==='right_hip_angle_deg')?.localRange).not.toBeNull()
+    const knee=executePhase51Metric({metric:'M06',analysis,featureCache:cache,basicMotionSummary:summary,
+      scheme:'B4_local_features',selectedTask:'walk_side'})
+    expect(knee.value).toBeNull()
+    expect(knee.localProxyResults.map(proxy=>proxy.side)).toEqual(expect.arrayContaining(['left','right']))
+    expect(knee.diagnosticConditions.map(condition=>condition.code)).toEqual(expect.arrayContaining(['F04','F07']))
   })
 
   it('marks a protocol rejection as rejected rather than passed',()=>{

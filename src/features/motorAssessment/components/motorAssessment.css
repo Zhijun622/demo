@@ -98,6 +98,9 @@
 .phase51-video-wrap video { display:block; }
 .phase51-ground-line { position:absolute; left:0; right:0; border-top:3px solid #ffd34e; color:#172c38; pointer-events:none; }
 .phase51-ground-line b { position:absolute; right:.4rem; bottom:.2rem; padding:.1rem .35rem; border-radius:.3rem; background:#ffd34e; font-size:.78rem; }
+.phase-final-pose-overlay { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+.phase-final-pose-overlay line { stroke:#57f0c8; stroke-width:.005; }
+.phase-final-pose-overlay circle { fill:#fff0a8; }
 .phase51-preview label { display:grid; gap:.35rem; margin:.65rem 0; }
 .phase51-inputs { display:grid; grid-template-columns:repeat(auto-fit,minmax(13rem,1fr)); gap:.75rem; }
 .phase51-inputs label { margin:0; }
@@ -105,6 +108,16 @@
 .phase52-results button { display:grid; gap:.25rem; text-align:left; align-content:start; background:#f7fbf9; color:#183c43; border:1px solid #bfd7ce; }
 .phase52-results button.selected { border-color:#186858; box-shadow:0 0 0 2px #18685833; }
 .phase52-results button span,.phase52-results button small { display:block; }
+.phase-final-basic { overflow:hidden; }
+.phase-final-confirm-side { display:flex; flex-wrap:wrap; align-items:center; gap:.55rem; margin:.8rem 0; }
+.phase-final-charts { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr)); gap:.75rem; }
+.phase-final-chart { margin:0; padding:.75rem; border:1px solid #cfe1d9; border-radius:12px; background:#f8fcfa; min-width:0; }
+.phase-final-chart figcaption { min-height:2.8rem; font-weight:650; }
+.phase-final-chart svg { display:block; width:100%; height:auto; margin-top:.45rem; background:#fff; border-radius:8px; }
+.phase-final-chart line { stroke:#bfd3cb; stroke-width:.5; }
+.phase-final-chart polyline { fill:none; stroke:#187565; stroke-width:1.4; vector-effect:non-scaling-stroke; }
+.phase-final-result-group { margin-top:1.1rem; }
+.phase-final-result-group h3 { margin-bottom:.55rem; }
 .cycle-task-choice {display:inline-flex;gap:.4rem;align-items:center;margin:.3rem .7rem .3rem 0}
 @media(max-width:600px) {
  .motor-video {padding-bottom:calc(8rem + env(safe-area-inset-bottom))}
