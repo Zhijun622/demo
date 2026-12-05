@@ -1,0 +1,2 @@
+﻿Package created from the current workspace.
+Videos, node_modules, build caches and personal data are intentionally excluded.
